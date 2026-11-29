@@ -36,3 +36,7 @@ Local prototype created; eight local unit tests passed on mocked inputs. Public 
 Implemented provider-neutral explanation selection boundary: only locally authored catalog labels are exposed; model output must be a complete permutation of IDs, with deterministic fallback. No provider integration or external data transfer yet. Regression tests exist in main; fresh CI verification pending.
 
 Optional trusted callable provider adapter proposed: explicit opt-in, bounded catalog request and deterministic fallback. Transport timeout and response limits are the adapter author's responsibility; no live provider or dashboard integration yet. CI pending.
+
+PR #22 merged: trusted callable adapter; all four CI workflows passed. Proposed local Ollama transport uses numeric IPv4 loopback, no redirects or proxies, bounded response reads and socket inactivity timeout. Total wall-clock deadline, live model validation and UI integration remain outstanding. Mocked transport tests added; CI pending.
+
+PR #23 follow-up: monotonic HTTP deadline with socket shutdown and real loopback slow-body regression test committed. Exact-head CI and live model validation remain pending.
