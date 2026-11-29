@@ -42,3 +42,5 @@ PR #22 merged: trusted callable adapter; all four CI workflows passed. Proposed 
 PR #23 follow-up: monotonic HTTP deadline with socket shutdown and real loopback slow-body regression test committed. Exact-head CI and live model validation remain pending.
 
 PR #23 merged; local transport deadline regression landed. Offline explanation CLI proposed with explicit model opt-in, deterministic default, bounded report loading and CLI tests. Exact-head CI and live inference pending; dashboard integration remains outstanding.
+
+PR #24 merged after four successful workflows. Proposed local HTTP connection hardening: 16 handler slots, 10-second socket inactivity timeout, referrer and frame protection headers, and three regression tests. This is not a total request deadline or production ingress protection. CI pending.
