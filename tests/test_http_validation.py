@@ -24,7 +24,9 @@ class HTTPValidationTests(unittest.TestCase):
                         with self.subTest(target=target):
                             conn = http.client.HTTPConnection(*server.server_address, timeout=2)
                             try:
-                                conn.request("GET", target)
+                                conn.putrequest("GET", target, skip_host=True)
+                                conn.putheader("Host", "127.0.0.1")
+                                conn.endheaders()
                                 response = conn.getresponse()
                                 self.assertEqual(response.status, 400)
                                 response.read()
