@@ -1,5 +1,6 @@
 import argparse
 import json
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit, parse_qs
@@ -10,9 +11,35 @@ PAGE = Path(__file__).with_name('index.html').read_bytes()
 ASSETS = {'/assets/dashboard.css':(Path(__file__).with_name('dashboard.css').read_bytes(),'text/css; charset=utf-8'),
           '/assets/dashboard.js':(Path(__file__).with_name('dashboard.js').read_bytes(),'text/javascript; charset=utf-8')}
 class DevPulseServer(ThreadingHTTPServer):
+    # Bound handler threads independently of upstream scan limits.
+    max_connections = 16
+    connection_timeout = 10
+
     def __init__(self, address, handler):
+        self._connections = threading.BoundedSemaphore(self.max_connections)
         self.scan_gate=ScanGate()
         super().__init__(address,handler)
+
+    def get_request(self):
+        request, address = super().get_request()
+        request.settimeout(self.connection_timeout)
+        return request, address
+
+    def process_request(self, request, client_address):
+        if not self._connections.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self._connections.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._connections.release()
 
 class Handler(BaseHTTPRequestHandler):
     def reply(self, status, body, content_type, *, extra_headers=None):
@@ -20,6 +47,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Content-Type', content_type)
         self.send_header('Content-Length', str(len(body)))
         self.send_header('Cache-Control','no-store')
+        self.send_header('Referrer-Policy','no-referrer')
+        self.send_header('X-Frame-Options','DENY')
         self.send_header('X-Content-Type-Options','nosniff')
         self.send_header('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
         for name,value in (extra_headers or {}).items():
