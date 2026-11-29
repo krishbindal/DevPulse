@@ -72,3 +72,6 @@ This is a local prototype, not a production server. Do not expose it publicly be
 
 ## Browser-local comparison
 Choose two exported JSON reports in the dashboard comparison panel. Each file is limited to 2 MiB; no upload or API request is made. The table compares nonnegative safe integer counts and recognized analysis statuses, preserving source and timestamp strings. Unknown values are not treated as zero. The browser uses JavaScript safe integers; larger integers are unknown rather than rounded into a comparison. Separate snapshots do not establish quality or security rankings.
+
+## Explain an exported report
+Run `python -m devpulse.explain_cli report.json` for deterministic evidence-based review suggestions. To explicitly allow a trusted local Ollama model to reorder suggestions, add `--ollama-model MODEL` (optional `--port` and `--timeout`). Only locally authored catalog labels are sent to IPv4 loopback; the model cannot add or remove findings. Invalid responses or transport failures fall back to deterministic ordering. Output is JSON; validated_selection means a valid ordering, not verified model accuracy. No model is installed or downloaded automatically. Live inference has not been verified.
