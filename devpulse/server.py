@@ -58,7 +58,12 @@ class Handler(BaseHTTPRequestHandler):
     def json_reply(self, status, obj, *, extra_headers=None):
         self.reply(status, json.dumps(obj).encode(), 'application/json; charset=utf-8', extra_headers=extra_headers)
     def do_GET(self):
-        url = urlsplit(self.path)
+        try:
+            url = urlsplit(self.path)
+            if not self.path.startswith('/') or url.scheme or url.netloc or url.fragment:
+                raise ValueError('Invalid request target')
+        except ValueError:
+            return self.json_reply(400, {'error':'Invalid request target'})
         if url.path == '/':
             return self.reply(200, PAGE, 'text/html; charset=utf-8')
         if url.path in ASSETS:
@@ -71,7 +76,9 @@ class Handler(BaseHTTPRequestHandler):
         if len(url.query) > 2048:
             return self.json_reply(400, {'error':'Query too long'})
         try:
-            params = parse_qs(url.query, keep_blank_values=True, max_num_fields=8)
+            params = parse_qs(url.query, keep_blank_values=True, max_num_fields=8, strict_parsing=True, errors='strict')
+            if set(params) - {'repo', 'advisories', 'static'}:
+                raise ValueError('Unknown scan parameter')
             if len(params.get('repo',[]))!=1 or any(flag in params and params[flag] not in (['0'],['1']) for flag in ('advisories','static')):
                 raise ValueError('Supply one repository and optional advisory/static flags of 0 or 1.')
             owner,repo=parse_repository(params['repo'][0])
