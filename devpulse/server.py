@@ -73,6 +73,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.json_reply(200, {'status':'ok'})
         if url.path != '/api/scan':
             return self.json_reply(404, {'error':'Not found'})
+        # Browser metadata is defense in depth, not authentication.
+        # Preserve clients that do not send Fetch Metadata headers.
+        sites = self.headers.get_all('Sec-Fetch-Site', [])
+        if sites and sites != ['same-origin'] and sites != ['none']:
+            return self.json_reply(403, {'error':'Cross-origin scan requests are not allowed'})
         if len(url.query) > 2048:
             return self.json_reply(400, {'error':'Query too long'})
         try:
