@@ -7,6 +7,8 @@ from pathlib import Path
 from urllib.parse import urlsplit, parse_qs
 from .scanner import scan, ScanError, parse_repository
 from .scan_gate import ScanGate, cacheable
+from .explanation_provider import explain
+from .local_provider import ollama_provider
 
 PAGE = Path(__file__).with_name('index.html').read_bytes()
 ASSETS = {'/assets/dashboard.css':(Path(__file__).with_name('dashboard.css').read_bytes(),'text/css; charset=utf-8'),
@@ -19,6 +21,8 @@ class DevPulseServer(ThreadingHTTPServer):
     def __init__(self, address, handler):
         self._connections = threading.BoundedSemaphore(self.max_connections)
         self.scan_gate=ScanGate()
+        self.ai_provider=None
+        self.ai_slot=threading.BoundedSemaphore(1)
         super().__init__(address,handler)
 
     def get_request(self):
@@ -85,15 +89,20 @@ class Handler(BaseHTTPRequestHandler):
             if re.search(r'%(?![0-9A-Fa-f]{2})', url.query):
                 raise ValueError('Invalid percent encoding')
             params = parse_qs(url.query, keep_blank_values=True, max_num_fields=8, strict_parsing=True, errors='strict')
-            if set(params) - {'repo', 'advisories', 'static'}:
+            if set(params) - {'repo', 'advisories', 'static', 'ai'}:
                 raise ValueError('Unknown scan parameter')
-            if len(params.get('repo',[]))!=1 or any(flag in params and params[flag] not in (['0'],['1']) for flag in ('advisories','static')):
+            if len(params.get('repo',[]))!=1 or any(flag in params and params[flag] not in (['0'],['1']) for flag in ('advisories','static','ai')):
                 raise ValueError('Supply one repository and optional advisory/static flags of 0 or 1.')
             owner,repo=parse_repository(params['repo'][0])
             value=owner.lower()+'/'+repo.lower()
             advisory=params.get('advisories')==['1']
             static=params.get('static')==['1']
-            key=(value,advisory,static)
+            ai=params.get('ai')==['1']
+            if ai:
+                expected=f'127.0.0.1:{self.server.server_port}'
+                if self.headers.get_all('Host') != [expected] or sites != ['same-origin']:
+                    return self.json_reply(403, {'error':'Local same-origin AI requests only'})
+            key=(value,advisory,static,ai) if ai else (value,advisory,static)
             gate=self.server.scan_gate
             state,cached=gate.begin(key)
             if state=='hit':
@@ -107,8 +116,16 @@ class Handler(BaseHTTPRequestHandler):
                 if static:
                     options['include_static']=True
                 report=scan(value,include_languages=True,include_inventory=True,include_ci=True,include_dependencies=True,**options)
+                if ai:
+                    provider=self.server.ai_provider
+                    acquired=provider is not None and self.server.ai_slot.acquire(blocking=False)
+                    try:
+                        report['explanations']=explain(report,provider,enabled=acquired)
+                    finally:
+                        if acquired:
+                            self.server.ai_slot.release()
                 encoded=json.dumps(report).encode()
-                if cacheable(report):
+                if not ai and cacheable(report):
                     payload=encoded
             finally:
                 gate.finish(key,payload)
@@ -123,7 +140,16 @@ def parse_args(argv=None):
     parser.add_argument('--host',choices=('127.0.0.1','0.0.0.0'),default='127.0.0.1',
                         help='Use 0.0.0.0 only inside a local container or isolated network.')
     parser.add_argument('--port',type=int,default=8000)
+    parser.add_argument('--ollama-model')
+    parser.add_argument('--ollama-port',type=int,default=11434)
     args=parser.parse_args(argv)
+    if args.ollama_model is not None:
+        if args.host != '127.0.0.1':
+            parser.error('Ollama requires a loopback listener')
+        try:
+            ollama_provider(args.ollama_model,port=args.ollama_port)
+        except ValueError as exc:
+            parser.error(str(exc))
     if not 1<=args.port<=65535:
         parser.error('port must be between 1 and 65535')
     return args
@@ -133,6 +159,8 @@ def main():
     if args.host=='0.0.0.0':
         print('Warning: local prototype; do not expose this listener publicly.',flush=True)
     with DevPulseServer((args.host,args.port),Handler) as server:
+        if args.ollama_model is not None:
+            server.ai_provider=ollama_provider(args.ollama_model,port=args.ollama_port)
         print(f'DevPulse: http://{args.host}:{args.port}',flush=True)
         server.serve_forever()
 
