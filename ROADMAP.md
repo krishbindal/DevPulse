@@ -46,3 +46,5 @@ PR #23 merged; local transport deadline regression landed. Offline explanation C
 PR #24 merged after four successful workflows. Proposed local HTTP connection hardening: 16 handler slots, 10-second socket inactivity timeout, referrer and frame protection headers, and three regression tests. This is not a total request deadline or production ingress protection. CI pending.
 
 PR #25 merged. Follow-up: reject malformed or absolute HTTP targets, unknown scan parameters and invalid query encoding before upstream scans. Real loopback HTTP regression coverage added; CI pending. Public ingress and live AI inference remain unverified.
+
+PR #26 merged. Proposed browser Fetch Metadata guard rejects cross-origin scan requests before upstream work, including duplicate or unrecognized site headers. Legacy clients remain supported; this is not authentication or complete CSRF/DNS rebinding protection. Loopback regression tests added; CI pending.
