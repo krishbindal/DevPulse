@@ -1,5 +1,6 @@
 import argparse
 import json
+import re
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -81,6 +82,8 @@ class Handler(BaseHTTPRequestHandler):
         if len(url.query) > 2048:
             return self.json_reply(400, {'error':'Query too long'})
         try:
+            if re.search(r'%(?![0-9A-Fa-f]{2})', url.query):
+                raise ValueError('Invalid percent encoding')
             params = parse_qs(url.query, keep_blank_values=True, max_num_fields=8, strict_parsing=True, errors='strict')
             if set(params) - {'repo', 'advisories', 'static'}:
                 raise ValueError('Unknown scan parameter')

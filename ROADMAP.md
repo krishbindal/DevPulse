@@ -48,3 +48,5 @@ PR #24 merged after four successful workflows. Proposed local HTTP connection ha
 PR #25 merged. Follow-up: reject malformed or absolute HTTP targets, unknown scan parameters and invalid query encoding before upstream scans. Real loopback HTTP regression coverage added; CI pending. Public ingress and live AI inference remain unverified.
 
 PR #26 merged. Proposed browser Fetch Metadata guard rejects cross-origin scan requests before upstream work, including duplicate or unrecognized site headers. Legacy clients remain supported; this is not authentication or complete CSRF/DNS rebinding protection. Loopback regression tests added; CI pending.
+
+Follow-up: explicitly reject malformed percent escapes before query parsing; loopback regression covers four malformed forms and verifies no scan occurs. CI pending.
