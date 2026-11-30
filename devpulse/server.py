@@ -7,6 +7,8 @@ from pathlib import Path
 from urllib.parse import urlsplit, parse_qs
 from .scanner import scan, ScanError, parse_repository
 from .scan_gate import ScanGate, cacheable
+from .explanation_provider import explain
+from .local_provider import ollama_provider
 
 PAGE = Path(__file__).with_name('index.html').read_bytes()
 ASSETS = {'/assets/dashboard.css':(Path(__file__).with_name('dashboard.css').read_bytes(),'text/css; charset=utf-8'),
@@ -16,7 +18,9 @@ class DevPulseServer(ThreadingHTTPServer):
     max_connections = 16
     connection_timeout = 10
 
-    def __init__(self, address, handler):
+    def __init__(self, address, handler, *, provider=None):
+        self.provider = provider
+        self.ai_slot = threading.BoundedSemaphore(1)
         self._connections = threading.BoundedSemaphore(self.max_connections)
         self.scan_gate=ScanGate()
         super().__init__(address,handler)
@@ -58,6 +62,18 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
     def json_reply(self, status, obj, *, extra_headers=None):
         self.reply(status, json.dumps(obj).encode(), 'application/json; charset=utf-8', extra_headers=extra_headers)
+    def scan_reply(self, encoded, ai, cache):
+        if ai:
+            report = json.loads(encoded)
+            acquired = self.server.ai_slot.acquire(blocking=False)
+            try:
+                report['explanations'] = explain(report, self.server.provider if acquired else None, enabled=acquired)
+            finally:
+                if acquired:
+                    self.server.ai_slot.release()
+            encoded = json.dumps(report).encode()
+        return self.reply(200, encoded, 'application/json; charset=utf-8', extra_headers={'X-DevPulse-Cache':cache})
+
     def do_GET(self):
         try:
             url = urlsplit(self.path)
@@ -85,19 +101,20 @@ class Handler(BaseHTTPRequestHandler):
             if re.search(r'%(?![0-9A-Fa-f]{2})', url.query):
                 raise ValueError('Invalid percent encoding')
             params = parse_qs(url.query, keep_blank_values=True, max_num_fields=8, strict_parsing=True, errors='strict')
-            if set(params) - {'repo', 'advisories', 'static'}:
+            if set(params) - {'repo', 'advisories', 'static', 'ai'}:
                 raise ValueError('Unknown scan parameter')
-            if len(params.get('repo',[]))!=1 or any(flag in params and params[flag] not in (['0'],['1']) for flag in ('advisories','static')):
+            if len(params.get('repo',[]))!=1 or any(flag in params and params[flag] not in (['0'],['1']) for flag in ('advisories','static','ai')):
                 raise ValueError('Supply one repository and optional advisory/static flags of 0 or 1.')
             owner,repo=parse_repository(params['repo'][0])
             value=owner.lower()+'/'+repo.lower()
             advisory=params.get('advisories')==['1']
             static=params.get('static')==['1']
+            ai=params.get('ai')==['1']
             key=(value,advisory,static)
             gate=self.server.scan_gate
             state,cached=gate.begin(key)
             if state=='hit':
-                return self.reply(200,cached,'application/json; charset=utf-8',extra_headers={'X-DevPulse-Cache':'HIT'})
+                return self.scan_reply(cached, ai, 'HIT')
             if state in ('busy','limited'):
                 return self.json_reply(429,{'error':'Scan capacity reached. Retry shortly.'},
                                        extra_headers={'Retry-After':'5' if state=='busy' else '60'})
@@ -112,7 +129,7 @@ class Handler(BaseHTTPRequestHandler):
                     payload=encoded
             finally:
                 gate.finish(key,payload)
-            self.reply(200,encoded,'application/json; charset=utf-8',extra_headers={'X-DevPulse-Cache':'MISS'})
+            self.scan_reply(encoded, ai, 'MISS')
         except ValueError as exc:
             self.json_reply(400, {'error':str(exc)})
         except ScanError as exc:
@@ -123,7 +140,17 @@ def parse_args(argv=None):
     parser.add_argument('--host',choices=('127.0.0.1','0.0.0.0'),default='127.0.0.1',
                         help='Use 0.0.0.0 only inside a local container or isolated network.')
     parser.add_argument('--port',type=int,default=8000)
+    parser.add_argument('--ollama-model', help='Enable trusted local Ollama for opt-in dashboard requests')
+    parser.add_argument('--ollama-port', type=int, default=11434)
+    parser.add_argument('--ollama-timeout', type=float, default=5)
     args=parser.parse_args(argv)
+    if args.ollama_model is not None:
+        if args.host != '127.0.0.1':
+            parser.error('Ollama requires a loopback dashboard listener')
+        try:
+            ollama_provider(args.ollama_model, port=args.ollama_port, timeout=args.ollama_timeout)
+        except ValueError as exc:
+            parser.error(str(exc))
     if not 1<=args.port<=65535:
         parser.error('port must be between 1 and 65535')
     return args
@@ -132,7 +159,8 @@ def main():
     args=parse_args()
     if args.host=='0.0.0.0':
         print('Warning: local prototype; do not expose this listener publicly.',flush=True)
-    with DevPulseServer((args.host,args.port),Handler) as server:
+    provider = ollama_provider(args.ollama_model, port=args.ollama_port, timeout=args.ollama_timeout) if args.ollama_model is not None else None
+    with DevPulseServer((args.host,args.port),Handler,provider=provider) as server:
         print(f'DevPulse: http://{args.host}:{args.port}',flush=True)
         server.serve_forever()
 
