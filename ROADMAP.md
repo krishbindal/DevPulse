@@ -50,3 +50,5 @@ PR #25 merged. Follow-up: reject malformed or absolute HTTP targets, unknown sca
 PR #26 merged. Proposed browser Fetch Metadata guard rejects cross-origin scan requests before upstream work, including duplicate or unrecognized site headers. Legacy clients remain supported; this is not authentication or complete CSRF/DNS rebinding protection. Loopback regression tests added; CI pending.
 
 Follow-up: explicitly reject malformed percent escapes before query parsing; loopback regression covers four malformed forms and verifies no scan occurs. CI pending.
+
+Dashboard local AI integration proposed: explicit scan opt-in, loopback-only configured provider, single concurrent inference, deterministic fallback, and AI output excluded from the scan cache. CI and live inference verification pending.
