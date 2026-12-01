@@ -75,3 +75,12 @@ Choose two exported JSON reports in the dashboard comparison panel. Each file is
 
 ## Explain an exported report
 Run `python -m devpulse.explain_cli report.json` for deterministic evidence-based review suggestions. To explicitly allow a trusted local Ollama model to reorder suggestions, add `--ollama-model MODEL` (optional `--port` and `--timeout`). Only locally authored catalog labels are sent to IPv4 loopback; the model cannot add or remove findings. Invalid responses or transport failures fall back to deterministic ordering. Output is JSON; validated_selection means a valid ordering, not verified model accuracy. No model is installed or downloaded automatically. Live inference has not been verified.
+
+## Optional local AI dashboard
+With an already installed and running trusted Ollama instance and an available local model, start:
+
+```sh
+python -m devpulse.server --ollama-model MODEL --ollama-port 11434
+```
+
+Replace MODEL with an installed model name. Open http://127.0.0.1:8000 (use the numeric address, not localhost), enable the local AI checkbox and analyze a public repository. The checkbox is off by default. AI requests require the numeric loopback Host and same-origin Fetch Metadata; non-browser clients without that header are rejected. The server refuses an Ollama configuration on an all-interface listener. Only locally authored recommendation catalog labels are sent to Ollama; output can reorder existing entries only. Invalid output, unavailable model or busy provider falls back to deterministic ordering. AI-enabled scans are not cached and remain subject to scan limits. Do not expose this server or Ollama publicly. Live model inference is not yet verified.
