@@ -32,8 +32,15 @@ def summarize_pyproject(blob, expected_sha):
             entries.append({'name': re.sub(r'[-_.]+', '-', name).lower(),
                             'declared_version': pin[2] if pin else None})
     truncated = len(values) - unsupported > MAX_DECLARATIONS
-    incomplete = ('project' not in data or 'dependencies' in project.get('dynamic', [])
-                  or bool(project.get('optional-dependencies')) or bool(data.get('tool', {}).get('poetry')))
+    dynamic = project.get('dynamic', [])
+    if not isinstance(dynamic, list) or any(not isinstance(v, str) for v in dynamic):
+        raise ValueError('Invalid dynamic metadata.')
+    tool = data.get('tool', {})
+    if not isinstance(tool, dict):
+        raise ValueError('Invalid tool table.')
+    incomplete = ('project' not in data or 'dependencies' in dynamic
+                  or 'optional-dependencies' in dynamic or bool(project.get('optional-dependencies'))
+                  or bool(tool.get('poetry')) or bool(data.get('dependency-groups')))
     return {'status': 'partial' if unsupported or truncated or incomplete else 'ok',
             'manifest': 'pyproject.toml', 'blob_sha': expected_sha,
             'total_declarations': len(values), 'unsupported_declarations': unsupported,
