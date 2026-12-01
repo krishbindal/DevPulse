@@ -24,3 +24,5 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m scripts.live_smoke
+        env:
+          DEVPULSE_SMOKE_TOKEN: ${{ github.token }}
