@@ -20,6 +20,7 @@ def inspect_source(source):
     matches = []
     # Only unambiguous top-level module imports; this is not name resolution.
     aliases = {}
+    top_level = set(tree.body)
     for statement in tree.body:
         if isinstance(statement, ast.Import):
             for item in statement.names:
@@ -42,7 +43,7 @@ def inspect_source(source):
         elif isinstance(node, (ast.Import, ast.ImportFrom)):
             for item in node.names:
                 bound = item.asname or item.name.split('.')[0]
-                if bound in aliases and (not isinstance(node, ast.Import) or item.name != aliases[bound] or node not in tree.body):
+                if bound in aliases and (not isinstance(node, ast.Import) or item.name != aliases[bound] or node not in top_level):
                     aliases.pop(bound, None)
     for node in ast.walk(tree):
         rule = None
@@ -76,7 +77,8 @@ def review_sample(inventory, fetch_blob):
     if inventory.get('status') not in ('ok','partial'):
         return {'status':'unavailable','error':'Repository tree evidence unavailable.'}
     candidates=inventory.get('python_sources',{})
-    files=candidates.get('sample',[])
+    sample=candidates.get('sample',[])
+    files=sample[:MAX_FILES]
     observed=candidates.get('observed_count',0)
     eligible=candidates.get('eligible_count',0)
     result={'status':'ok','scope':'bounded Python AST heuristics; not a complete security audit',
@@ -84,7 +86,7 @@ def review_sample(inventory, fetch_blob):
             'selected_files':len(files),'analyzed_files':0,'failed_files':[],
             'analyzed_evidence':[],'findings':[],'observed_findings':0,
             'findings_truncated':False}
-    if inventory.get('truncated') or observed>len(files):
+    if inventory.get('status') == 'partial' or inventory.get('truncated') or observed>len(files) or len(sample)>len(files):
         result['status']='partial'
     for item in files:
         sha,path=item['sha'],item['path']
@@ -108,6 +110,6 @@ def review_sample(inventory, fetch_blob):
     if files and not result['analyzed_files']:
         result['status']='unavailable'
         result['error']='No selected Python file could be analyzed.'
-    elif not files and not observed and not inventory.get('truncated'):
+    elif not files and not observed and result['status']=='ok':
         result['status']='not_applicable'
     return result
