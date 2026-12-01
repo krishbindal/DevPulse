@@ -33,6 +33,10 @@ def inspect_source(source):
             aliases.pop(node.arg, None)
         elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             aliases.pop(node.name, None)
+        elif isinstance(node, (ast.MatchAs, ast.MatchStar)) and node.name:
+            aliases.pop(node.name, None)
+        elif isinstance(node, ast.MatchMapping) and node.rest:
+            aliases.pop(node.rest, None)
         elif isinstance(node, ast.ExceptHandler) and node.name:
             aliases.pop(node.name, None)
         elif isinstance(node, (ast.Import, ast.ImportFrom)):

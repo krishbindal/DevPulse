@@ -11,3 +11,9 @@ class StaticAliasesTests(unittest.TestCase):
 
     def test_parameter_shadow(self):
         self.assertEqual(inspect_source('import os as operating\ndef f(operating):\n    operating.system(cmd)'), [])
+
+    def test_match_capture(self):
+        self.assertEqual(inspect_source('import os as operating\nmatch obj:\n    case operating:\n        operating.system(cmd)'), [])
+
+    def test_match_mapping_rest(self):
+        self.assertEqual(inspect_source('import os as operating\nmatch obj:\n    case {**operating}:\n        operating.system(cmd)'), [])
