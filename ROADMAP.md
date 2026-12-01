@@ -63,3 +63,6 @@ PR #30 merged after four successful workflows. Proposed PEP 621 root pyproject d
 
 - PR #34 and #35 merged with four passing workflows each: seven Python heuristics and conservative module aliases.
 - Exclude aliases rebound by structural pattern matching; regression tests pending CI.
+
+- PR #36 merged after four passing workflows: pattern capture alias shadowing.
+- PR #37 adds reproducible offline AST benchmark and CI execution; measured results pending.
