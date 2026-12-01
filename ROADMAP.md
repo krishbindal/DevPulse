@@ -77,3 +77,5 @@ PR #30 merged after four successful workflows. Proposed PEP 621 root pyproject d
 
 - PR #42 merged after five successful workflows.
 - Static review bounds: independent five-file limit and partial evidence preservation; fresh CI required.
+
+- PR #46 adds browser-native print/Save PDF with evidence and provenance preserved, plus Chromium print-media and PDF generation regression coverage. Visual pagination review remains outstanding.
