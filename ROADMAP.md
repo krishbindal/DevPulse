@@ -54,3 +54,6 @@ Follow-up: explicitly reject malformed percent escapes before query parsing; loo
 PR #29 merged after all four workflows passed on f79b43060f17d4580f1bd38d049f7f74bc1fb868. Local AI dashboard, HTTP and Chromium regression tests and startup documentation landed. Live model inference and broader accessibility remain unverified. Follow-up: enforce the actual IPv4 loopback listener for AI requests even when a caller supplies a loopback Host header; wildcard listener regression added. CI pending.
 
 PR #30 merged after four successful workflows. Proposed PEP 621 root pyproject dependency evidence: bounded parser, immutable blob discovery, scanner and dashboard integration, parser tests. Python 3.11+ only for TOML; OSV integration and broader dependency syntax remain outstanding. CI pending.
+
+- PR #31 and #32 merged after four successful CI workflows: bounded PEP 621 evidence and opt-in OSV exact pins. CI smoke uses a scoped ephemeral GitHub token.
+- Correct dashboard recommendation scope for validated local AI ordering; pending CI. Live model inference remains unverified.
