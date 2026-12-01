@@ -95,3 +95,5 @@ The opt-in AST review recognizes seven direct syntactic patterns: eval/exec, sub
 ### Offline performance benchmark
 
 Run `python -m scripts.benchmark_static` to measure 20 iterations of a synthetic bounded Python AST review. Output includes median and maximum latency and a separately measured peak traced Python allocation. This excludes network, dashboard and production load; results depend on hardware.
+
+Recorded baseline (2026-12-01, [CI run 46609863549](https://github.com/krishbindal/DevPulse/actions/runs/46609863549), Python 3.12.16, Linux x86_64): 52,023 source bytes, 2,000 synthetic matches per iteration, 20 iterations, median 54.76 ms, maximum 58.92 ms, peak traced allocation 8,826,695 bytes. This is one synthetic run, not an end-to-end SLA or total process memory measurement.
