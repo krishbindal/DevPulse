@@ -13,3 +13,17 @@ ul{padding-left:22px}li{overflow-wrap:anywhere;padding:5px 0}#languages,#practic
 @media(max-width:600px){main{padding:20px 14px 36px}.topbar{padding:12px 14px}.tag{display:none}form>label:first-child,form>button{flex-basis:100%}.report-head{align-items:stretch;flex-direction:column}#languages li{grid-template-columns:1fr;gap:2px}}
 
 .compare-scroll{overflow-x:auto;max-width:100%}.compare-scroll table{border-collapse:collapse;width:100%;text-align:left}.compare-scroll th,.compare-scroll td{padding:.65rem;border-bottom:1px solid #64748b;overflow-wrap:anywhere}.compare-scroll caption{text-align:left;padding:.5rem}#compare-provenance{overflow-wrap:anywhere}#compare-form input[type=file]{max-width:100%;min-width:0}
+
+.report-actions{display:flex;flex-wrap:wrap;gap:8px}
+@media print{
+ @page{margin:15mm}
+ :root{color-scheme:light;background:white;color:#111;--muted:#333;--border:#bbb;--panel:white;--accent:#111;font-size:11pt}
+ main{max-width:none;padding:0}
+ .topbar,.hero,.skip,#status,.report-actions,.section-nav,main>section:not(#results),footer{display:none!important}
+ #results[hidden]{display:none!important}
+ .report-head{margin:0 0 12pt;display:block}
+ .panel,.tile{background:white;color:#111;border:1px solid #bbb;border-radius:0;box-shadow:none;padding:8pt;margin-bottom:10pt}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ h2,h3,h4{break-after:avoid}li,.tile{break-inside:avoid}
+ p,small,.tile dt{color:#333}p{orphans:3;widows:3}
+}
