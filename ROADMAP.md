@@ -60,3 +60,6 @@ PR #30 merged after four successful workflows. Proposed PEP 621 root pyproject d
 
 - PR #33 merged after four successful workflows: corrected local AI ordering disclosure.
 - PR #34: expand Python AST review from four to seven direct syntactic patterns, with positive and negative regression tests; CI pending.
+
+- PR #34 and #35 merged with four passing workflows each: seven Python heuristics and conservative module aliases.
+- Exclude aliases rebound by structural pattern matching; regression tests pending CI.
