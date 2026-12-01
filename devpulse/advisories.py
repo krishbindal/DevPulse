@@ -40,6 +40,26 @@ def lookup_advisories(report, fetch=urlopen):
             'entries_truncated':bool(source.get('entries_truncated')),
             'unsupported_lines':source.get('counts',{}).get('unsupported_lines',0),
         }
+    project = report.get('pyproject_dependencies', {})
+    project_status = project.get('status', 'not_analyzed')
+    project_entries = project.get('entries') or []
+    project_excluded = 0
+    for item in project_entries:
+        version = item.get('declared_version')
+        if project_status in ('ok', 'partial') and isinstance(version, str) and PY_VERSION.fullmatch(version):
+            add('PyPI', item['name'], version, 'pyproject')
+        else:
+            project_excluded += 1
+    project_coverage = {
+        'manifest_status': project_status,
+        'observed_declarations': len(project_entries),
+        'ineligible_observed_declarations': project_excluded,
+        'entries_truncated': bool(project.get('entries_truncated')),
+        'unsupported_declarations': project.get('unsupported_declarations', 0),
+    }
+    project_limited = (project_status not in ('ok', 'not_found')
+                       or project_excluded or project_coverage['entries_truncated']
+                       or project_coverage['unsupported_declarations'])
     lock = report.get('npm_lockfile',{})
     lock_status = lock.get('status','not_analyzed')
     lock_entries = lock.get('entries') or []
@@ -60,15 +80,15 @@ def lookup_advisories(report, fetch=urlopen):
         or item['entries_truncated'] or item['ineligible_observed_declarations']
         or item['unsupported_lines']
         for item in coverage.values()
-    ) or bool(lock_limited)
+    ) or bool(lock_limited) or bool(project_limited)
     # When capped, favor lockfile evidence, then exact declarations; output is deterministic.
     selected = sorted(candidates,key=lambda key:('lockfile' not in origins[key],key))[:MAX_QUERIES]
     result = {'source':ENDPOINT,'scope':'supported exact root declarations and npm lockfile assertions only; not installed dependencies',
               'eligible_unique_versions':len(candidates),'queried_versions':0,
               'entries':[],'candidate_limit_reached':len(candidates)>MAX_QUERIES,
-              'coverage':coverage,'lockfile_coverage':lock_coverage,'coverage_limited':coverage_limited}
+              'coverage':coverage,'pyproject_coverage':project_coverage,'lockfile_coverage':lock_coverage,'coverage_limited':coverage_limited}
     if not selected:
-        if all(item['manifest_status'] in ('unavailable','not_analyzed') for item in coverage.values()) and lock_status in ('unavailable','not_analyzed'):
+        if all(item['manifest_status'] in ('unavailable','not_analyzed') for item in coverage.values()) and lock_status in ('unavailable','not_analyzed') and project_status in ('unavailable','not_analyzed'):
             result.update(status='unavailable',error='No dependency manifest evidence available to query.')
         else:
             result['status']='partial' if coverage_limited else 'not_applicable'
