@@ -23,6 +23,18 @@ class LoopbackHostTests(unittest.TestCase):
                             self.assertEqual(response.status,expected)
                         finally:
                             conn.close()
+                    for hosts in ([], [f'localhost:{server.server_port}'] * 2):
+                        conn = http.client.HTTPConnection('127.0.0.1',server.server_port,timeout=3)
+                        try:
+                            conn.putrequest('GET','/api/scan?repo=a/b',skip_host=True)
+                            for host in hosts:
+                                conn.putheader('Host',host)
+                            conn.endheaders()
+                            response=conn.getresponse()
+                            response.read()
+                            self.assertEqual(response.status,403)
+                        finally:
+                            conn.close()
                     self.assertEqual(scan.call_count,2)
             finally:
                 server.shutdown()
