@@ -92,7 +92,7 @@ class Handler(BaseHTTPRequestHandler):
             if set(params) - {'repo', 'advisories', 'static', 'ai'}:
                 raise ValueError('Unknown scan parameter')
             if len(params.get('repo',[]))!=1 or any(flag in params and params[flag] not in (['0'],['1']) for flag in ('advisories','static','ai')):
-                raise ValueError('Supply one repository and optional advisory/static flags of 0 or 1.')
+                raise ValueError('Supply one repository and optional advisory/static/AI flags of 0 or 1.')
             owner,repo=parse_repository(params['repo'][0])
             value=owner.lower()+'/'+repo.lower()
             advisory=params.get('advisories')==['1']
@@ -100,7 +100,9 @@ class Handler(BaseHTTPRequestHandler):
             ai=params.get('ai')==['1']
             if ai:
                 expected=f'127.0.0.1:{self.server.server_port}'
-                if self.headers.get_all('Host') != [expected] or sites != ['same-origin']:
+                if (self.server.server_address[0] != '127.0.0.1'
+                        or self.headers.get_all('Host') != [expected]
+                        or sites != ['same-origin']):
                     return self.json_reply(403, {'error':'Local same-origin AI requests only'})
             key=(value,advisory,static,ai) if ai else (value,advisory,static)
             gate=self.server.scan_gate
