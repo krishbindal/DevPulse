@@ -57,3 +57,6 @@ PR #30 merged after four successful workflows. Proposed PEP 621 root pyproject d
 
 - PR #31 and #32 merged after four successful CI workflows: bounded PEP 621 evidence and opt-in OSV exact pins. CI smoke uses a scoped ephemeral GitHub token.
 - Correct dashboard recommendation scope for validated local AI ordering; pending CI. Live model inference remains unverified.
+
+- PR #33 merged after four successful workflows: corrected local AI ordering disclosure.
+- PR #34: expand Python AST review from four to seven direct syntactic patterns, with positive and negative regression tests; CI pending.
