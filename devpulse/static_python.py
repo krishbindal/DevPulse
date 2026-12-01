@@ -18,6 +18,28 @@ RULES = {
 def inspect_source(source):
     tree = ast.parse(source)
     matches = []
+    # Only unambiguous top-level module imports; this is not name resolution.
+    aliases = {}
+    for statement in tree.body:
+        if isinstance(statement, ast.Import):
+            for item in statement.names:
+                if item.asname and item.name in ('requests','os','tempfile','pickle','subprocess'):
+                    aliases[item.asname] = item.name
+    # Conservatively exclude aliases with any visible rebinding.
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
+            aliases.pop(node.id, None)
+        elif isinstance(node, ast.arg):
+            aliases.pop(node.arg, None)
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            aliases.pop(node.name, None)
+        elif isinstance(node, ast.ExceptHandler) and node.name:
+            aliases.pop(node.name, None)
+        elif isinstance(node, (ast.Import, ast.ImportFrom)):
+            for item in node.names:
+                bound = item.asname or item.name.split('.')[0]
+                if bound in aliases and (not isinstance(node, ast.Import) or item.name != aliases[bound] or node not in tree.body):
+                    aliases.pop(bound, None)
     for node in ast.walk(tree):
         rule = None
         if isinstance(node,ast.Call):
@@ -25,19 +47,20 @@ def inspect_source(source):
             if isinstance(func,ast.Name) and func.id in ('eval','exec'):
                 rule = 'PY001'
             elif isinstance(func,ast.Attribute) and isinstance(func.value,ast.Name):
-                if func.value.id=='subprocess' and func.attr in ('run','Popen','call','check_call','check_output') and any(
+                module = aliases.get(func.value.id, func.value.id)
+                if module=='subprocess' and func.attr in ('run','Popen','call','check_call','check_output') and any(
                     k.arg=='shell' and isinstance(k.value,ast.Constant) and k.value.value is True for k in node.keywords
                 ):
                     rule = 'PY002'
-                elif func.value.id=='requests' and func.attr in ('get','post','put','patch','delete','head','options','request') and any(
+                elif module=='requests' and func.attr in ('get','post','put','patch','delete','head','options','request') and any(
                     k.arg=='verify' and isinstance(k.value,ast.Constant) and k.value.value is False for k in node.keywords
                 ):
                     rule = 'PY005'
-                elif func.value.id=='os' and func.attr=='system':
+                elif module=='os' and func.attr=='system':
                     rule = 'PY006'
-                elif func.value.id=='tempfile' and func.attr=='mktemp':
+                elif module=='tempfile' and func.attr=='mktemp':
                     rule = 'PY007'
-                elif func.value.id=='pickle' and func.attr in ('load','loads'):
+                elif module=='pickle' and func.attr in ('load','loads'):
                     rule = 'PY003'
         elif isinstance(node,ast.ExceptHandler) and node.type is None:
             rule = 'PY004'

@@ -90,4 +90,4 @@ On Python 3.11+, scans inspect a regular root pyproject.toml using its immutable
 
 ### Python static review coverage
 
-The opt-in AST review recognizes seven direct syntactic patterns: eval/exec, subprocess shell=True, pickle load/loads, bare except, requests calls with verify=False, os.system and tempfile.mktemp. It samples at most five eligible files and does not resolve aliases, track data flow, execute code or establish exploitability. Absence of matches is not a security guarantee.
+The opt-in AST review recognizes seven direct syntactic patterns: eval/exec, subprocess shell=True, pickle load/loads, bare except, requests calls with verify=False, os.system and tempfile.mktemp. It samples at most five eligible files and recognizes selected top-level module aliases conservatively, but does not perform full name resolution, track data flow, execute code or establish exploitability. Absence of matches is not a security guarantee.
