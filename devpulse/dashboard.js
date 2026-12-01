@@ -95,3 +95,5 @@ $('compare-form').addEventListener('submit',async e=>{
  $('compare-result').hidden=false;$('compare-status').textContent='Comparison ready. Separate snapshots; no security ranking.';
  }catch(err){$('compare-status').textContent=err instanceof SyntaxError?'Invalid JSON report.':err.message||'Cannot read reports.'}finally{$('compare-submit').disabled=false}
 });
+
+$('print-report').addEventListener('click',()=>{if(lastReport)window.print()});
