@@ -9,6 +9,7 @@ from .inventory import summarize_tree
 from .ci import summarize_runs
 from .dependencies import summarize_manifest, SHA, MAX_MANIFEST_BYTES
 from .python_requirements import summarize_requirements
+from .pyproject import summarize_pyproject
 from .advisories import lookup_advisories
 from .lockfile import summarize_lockfile, MAX_LOCKFILE_BYTES
 from .static_python import review_sample
@@ -148,6 +149,25 @@ def scan(value, fetch=urlopen, *, include_languages=False, include_inventory=Fal
                 result['python_dependencies']['source'] = source
             except (ScanError,ValueError,RecursionError) as exc:
                 result['python_dependencies'] = {'status':'unavailable','source':source,'error':'Unable to read a valid bounded requirements manifest.'}
+    result['pyproject_dependencies'] = {'status':'not_analyzed'}
+    if include_dependencies:
+        inv = result['inventory']
+        manifest = inv.get('root_pyproject_toml')
+        if inv['status'] not in ('ok','partial'):
+            result['pyproject_dependencies'] = {'status':'unavailable','error':'Repository inventory unavailable.'}
+        elif manifest is None:
+            result['pyproject_dependencies'] = {'status':'not_found'} if inv['status']=='ok' else {'status':'unavailable','error':'Partial tree; root pyproject presence unknown.'}
+        elif not isinstance(manifest.get('sha'),str) or not SHA.fullmatch(manifest['sha']):
+            result['pyproject_dependencies'] = {'status':'unavailable','error':'Manifest blob SHA unavailable.'}
+        elif type(manifest.get('size')) is not int or not 0 <= manifest['size'] <= MAX_MANIFEST_BYTES:
+            result['pyproject_dependencies'] = {'status':'unavailable','error':'Manifest size unknown or above limit.'}
+        else:
+            source = endpoint + '/git/blobs/' + manifest['sha']
+            try:
+                result['pyproject_dependencies'] = summarize_pyproject(fetch_json(source,fetch),manifest['sha'])
+                result['pyproject_dependencies']['source'] = source
+            except (ScanError,ValueError,RecursionError) as exc:
+                result['pyproject_dependencies'] = {'status':'unavailable','source':source,'error':'Unable to read a valid bounded pyproject manifest.'}
     result['npm_lockfile'] = {'status':'not_analyzed'}
     if include_dependencies:
         inv = result['inventory']
