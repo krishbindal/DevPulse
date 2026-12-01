@@ -9,6 +9,9 @@ RULES = {
     'PY001': 'Direct eval/exec call; review whether input is trusted.',
     'PY002': 'Explicit subprocess shell=True; review command construction.',
     'PY003': 'Direct pickle load/loads call; review data provenance.',
+    'PY005': 'Explicit TLS verification disabled; review transport security.',
+    'PY006': 'Direct os.system call; review command construction.',
+    'PY007': 'Direct tempfile.mktemp call; review temporary file race risk.',
     'PY004': 'Bare except clause; review exception handling.',
 }
 
@@ -26,6 +29,14 @@ def inspect_source(source):
                     k.arg=='shell' and isinstance(k.value,ast.Constant) and k.value.value is True for k in node.keywords
                 ):
                     rule = 'PY002'
+                elif func.value.id=='requests' and func.attr in ('get','post','put','patch','delete','head','options','request') and any(
+                    k.arg=='verify' and isinstance(k.value,ast.Constant) and k.value.value is False for k in node.keywords
+                ):
+                    rule = 'PY005'
+                elif func.value.id=='os' and func.attr=='system':
+                    rule = 'PY006'
+                elif func.value.id=='tempfile' and func.attr=='mktemp':
+                    rule = 'PY007'
                 elif func.value.id=='pickle' and func.attr in ('load','loads'):
                     rule = 'PY003'
         elif isinstance(node,ast.ExceptHandler) and node.type is None:
