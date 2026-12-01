@@ -66,3 +66,6 @@ PR #30 merged after four successful workflows. Proposed PEP 621 root pyproject d
 
 - PR #36 merged after four passing workflows: pattern capture alias shadowing.
 - PR #37 adds reproducible offline AST benchmark and CI execution; measured results pending.
+
+- PR #39 merged after four successful workflows: cache eligibility includes pyproject evidence.
+- HTTP benchmark run 46612729177: 50 sequential and 40 concurrent cache hits, four workers, one mocked upstream call; sequential median 0.502 ms, concurrent median 1.890 ms, concurrent maximum 3.993 ms. Local fixture only; production load unverified.
