@@ -74,3 +74,6 @@ PR #30 merged after four successful workflows. Proposed PEP 621 root pyproject d
 
 - PR #41 merged after five successful workflows; integrated HTTP benchmark supersedes #40.
 - PR #42 adds loopback scan Host validation, including missing and duplicate header regression cases. Not production authentication; wildcard listener unchanged.
+
+- PR #42 merged after five successful workflows.
+- Static review bounds: independent five-file limit and partial evidence preservation; fresh CI required.
