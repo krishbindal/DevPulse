@@ -73,6 +73,14 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError('Invalid request target')
         except ValueError:
             return self.json_reply(400, {'error':'Invalid request target'})
+        if self.server.server_address[0] == '127.0.0.1' and (url.path == '/api/scan' or self.server.access_password is not None):
+            port = self.server.server_port
+            allowed = (f'127.0.0.1:{port}', f'localhost:{port}')
+            if port == 80:
+                allowed += ('127.0.0.1', 'localhost')
+            hosts = self.headers.get_all('Host', [])
+            if len(hosts) != 1 or hosts[0].lower() not in allowed:
+                return self.json_reply(403, {'error':'Untrusted local Host header'})
         if self.server.access_password is not None and url.path != '/health':
             expected = 'Basic ' + base64.b64encode(('devpulse:' + self.server.access_password).encode()).decode('ascii')
             headers = self.headers.get_all('Authorization', [])
@@ -88,14 +96,6 @@ class Handler(BaseHTTPRequestHandler):
             return self.json_reply(200, {'status':'ok'})
         if url.path != '/api/scan':
             return self.json_reply(404, {'error':'Not found'})
-        if self.server.server_address[0] == '127.0.0.1':
-            port = self.server.server_port
-            allowed = (f'127.0.0.1:{port}', f'localhost:{port}')
-            if port == 80:
-                allowed += ('127.0.0.1', 'localhost')
-            hosts = self.headers.get_all('Host', [])
-            if len(hosts) != 1 or hosts[0].lower() not in allowed:
-                return self.json_reply(403, {'error':'Untrusted local Host header'})
         # Browser metadata is defense in depth, not authentication.
         # Preserve clients that do not send Fetch Metadata headers.
         sites = self.headers.get_all('Sec-Fetch-Site', [])
