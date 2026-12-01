@@ -1,12 +1,25 @@
-"""Live checks against fixed public fixtures; no tokens or repository code execution."""
+"""Live checks against fixed public fixtures; no repository code execution."""
 import json
 import sys
+import os
+from urllib.parse import urlsplit
+from urllib.request import urlopen
 from devpulse.scanner import scan, ScanError
 from devpulse.advisories import lookup_advisories
 
+def github_fetch(request, timeout):
+    target = urlsplit(request.full_url)
+    if target.scheme != 'https' or target.netloc != 'api.github.com':
+        raise RuntimeError('Unexpected GitHub smoke endpoint.')
+    token = os.environ.get('DEVPULSE_SMOKE_TOKEN')
+    if token:
+        request.add_unredirected_header('Authorization', 'Bearer ' + token)
+    return urlopen(request, timeout=timeout)
+
+
 def verify():
     # Small long-lived public fixture. No mutable star counts or branch name assumptions.
-    report=scan('octocat/Hello-World',include_languages=True,include_inventory=True)
+    report=scan('octocat/Hello-World',fetch=github_fetch,include_languages=True,include_inventory=True)
     if report['full_name'].lower()!='octocat/hello-world':
         raise RuntimeError('GitHub returned an unexpected repository identity.')
     if report['languages']['status']!='ok':
@@ -21,6 +34,7 @@ def verify():
     # No package is installed; the only external data is the name/version.
     fixture={'python_dependencies':{'status':'not_found'},
              'npm_dependencies':{'status':'ok','entries':[{'name':'lodash','declared_spec':'4.17.20'}]},
+             'pyproject_dependencies':{'status':'not_found'},
              'npm_lockfile':{'status':'not_found'}}
     result=lookup_advisories(fixture)
     if result['status'] not in ('ok','partial') or result['queried_versions']!=1:

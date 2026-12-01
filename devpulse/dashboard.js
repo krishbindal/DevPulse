@@ -5,6 +5,7 @@ function renderAdvisories(a){
  const usable=a?.status==='ok'||a?.status==='partial';
  $('advisories-status').textContent=usable?'Queried '+a.queried_versions+' supported exact versions. '+(a.status==='partial'?'Partial results. ':'')+'Not an installed dependency audit or proof of security.':a?.status==='not_applicable'?'No supported exact versions available to query.':a?.error||'Not analyzed (opt in to enable).';
  if(a?.coverage)for(const [ecosystem,c] of Object.entries(a.coverage)){const li=document.createElement('li');li.textContent=ecosystem+': manifest '+c.manifest_status+' · '+c.observed_declarations+' observed declarations · '+c.ineligible_observed_declarations+' not eligible for lookup · '+c.unsupported_lines+' unsupported lines'+(c.entries_truncated?' · declaration list truncated':'');$('advisories-coverage').append(li)}
+ if(a?.pyproject_coverage){const c=a.pyproject_coverage;const li=document.createElement('li');li.textContent='pyproject: '+c.manifest_status+' · '+c.observed_declarations+' observed · '+c.unsupported_declarations+' unsupported · '+c.ineligible_observed_declarations+' ineligible'+(c.entries_truncated?' · list truncated':'');$('advisories-coverage').append(li)}
  if(a?.lockfile_coverage){const c=a.lockfile_coverage;const li=document.createElement('li');li.textContent='npm lockfile: '+c.status+' · '+c.observed_unique_pairs+' observed pairs · '+c.excluded_records+' excluded records · '+c.ineligible_pairs+' ineligible pairs'+(c.entries_truncated?' · list truncated':'');$('advisories-coverage').append(li)}
  if(usable)for(const entry of a.entries){const li=document.createElement('li');li.textContent=entry.ecosystem+' · '+entry.name+' '+entry.version+' · '+entry.evidence.join(' + ')+' · '+(entry.advisory_ids.length?entry.advisory_ids.join(', '):'No advisories returned')+(entry.partial?' (partial)':'');$('advisories-entries').append(li)}
 }
@@ -19,7 +20,7 @@ function renderPyproject(project){
  $('pyproject-entries').replaceChildren();
  $('pyproject-source').textContent=project?.source?'Source: '+project.source:'';
  const usable=project?.status==='ok'||project?.status==='partial';
- $('pyproject-status').textContent=usable?project.total_declarations+' declared dependencies · '+project.unsupported_declarations+' unsupported. '+(project.status==='partial'?'Partial coverage. ':'')+(project.entries_truncated?'List capped. ':'')+'Declarations only; not installed versions or OSV coverage.':project?.status==='not_found'?'No regular root pyproject.toml found.':project?.error||'Not analyzed';
+ $('pyproject-status').textContent=usable?project.total_declarations+' declared dependencies · '+project.unsupported_declarations+' unsupported. '+(project.status==='partial'?'Partial coverage. ':'')+(project.entries_truncated?'List capped. ':'')+'Declarations only; eligible exact pins may be queried with opt-in OSV.':project?.status==='not_found'?'No regular root pyproject.toml found.':project?.error||'Not analyzed';
  if(usable)for(const entry of project.entries){const li=document.createElement('li');li.textContent=entry.name+' · '+(entry.declared_version??'No declared version');$('pyproject-entries').append(li)}
 }
 function renderLock(lock){
