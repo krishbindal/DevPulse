@@ -28,6 +28,15 @@ class AccessAuthTests(unittest.TestCase):
                                 self.assertTrue(response.getheader('WWW-Authenticate').startswith('Basic '))
                         finally:
                             conn.close()
+                    conn=http.client.HTTPConnection('127.0.0.1',server.server_port,timeout=3)
+                    try:
+                        conn.request('GET','/',headers={'Host':'untrusted.example'})
+                        response=conn.getresponse()
+                        response.read()
+                        self.assertEqual(response.status,403)
+                        self.assertIsNone(response.getheader('WWW-Authenticate'))
+                    finally:
+                        conn.close()
                     scan.assert_called_once()
             finally:
                 server.shutdown()
