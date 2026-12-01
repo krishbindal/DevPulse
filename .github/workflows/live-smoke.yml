@@ -5,12 +5,14 @@ on:
     paths:
       - 'devpulse/**'
       - 'scripts/live_smoke.py'
+      - 'scripts/benchmark_static.py'
       - '.github/workflows/live-smoke.yml'
   push:
     branches: [main]
     paths:
       - 'devpulse/**'
       - 'scripts/live_smoke.py'
+      - 'scripts/benchmark_static.py'
       - '.github/workflows/live-smoke.yml'
 permissions:
   contents: read
@@ -26,3 +28,6 @@ jobs:
       - run: python -m scripts.live_smoke
         env:
           DEVPULSE_SMOKE_TOKEN: ${{ github.token }}
+
+      - name: Offline static benchmark
+        run: python -m scripts.benchmark_static
