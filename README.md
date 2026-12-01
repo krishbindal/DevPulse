@@ -95,3 +95,5 @@ The opt-in AST review recognizes seven direct syntactic patterns: eval/exec, sub
 ### Offline performance benchmark
 
 Run `python -m scripts.benchmark_static` to measure 20 iterations of a synthetic bounded Python AST review. Output includes median and maximum latency and a separately measured peak traced Python allocation. This excludes network, dashboard and production load; results depend on hardware.
+
+Run `python -m scripts.benchmark_http` for one cold request, 50 sequential cache hits and 40 cache hits across four workers. The real loopback server uses a mocked upstream scanner; this measures local HTTP/cache behavior, not external API or production latency.
