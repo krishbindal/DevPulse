@@ -87,3 +87,7 @@ Replace MODEL with an installed model name. Open http://127.0.0.1:8000 (use the 
 
 ## Python pyproject.toml evidence
 On Python 3.11+, scans inspect a regular root pyproject.toml using its immutable blob SHA and the existing 256 KB manifest limit. Only PEP 621 project.dependencies bare names and simple exact pins are displayed (maximum 200). Ranges, extras, URLs and other unsupported declarations are counted without echoing raw input. Dynamic dependencies, optional groups, Poetry and dependency groups are not resolved. Python 3.10 reports this analysis unavailable. Eligible numeric exact pins contribute to opt-in OSV lookup, deduplicated across manifests under the existing 50-query cap. They do not establish installed dependencies. No build scripts are executed.
+
+### Python static review coverage
+
+The opt-in AST review recognizes seven direct syntactic patterns: eval/exec, subprocess shell=True, pickle load/loads, bare except, requests calls with verify=False, os.system and tempfile.mktemp. It samples at most five eligible files and does not resolve aliases, track data flow, execute code or establish exploitability. Absence of matches is not a security guarantee.
