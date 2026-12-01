@@ -1,4 +1,5 @@
 """Measure local HTTP handling, not real upstream or production latency."""
+from concurrent.futures import ThreadPoolExecutor
 import http.client
 import json
 import statistics
@@ -33,11 +34,15 @@ def main():
             with patch('devpulse.server.scan', return_value=report) as scanner:
                 miss = request('MISS')
                 hits = [request('HIT') for _ in range(50)]
+                with ThreadPoolExecutor(max_workers=4) as pool:
+                    concurrent = list(pool.map(lambda _: request('HIT'), range(40)))
                 if scanner.call_count != 1:
                     raise RuntimeError('Cache did not isolate upstream calls')
             print(json.dumps({'scope':'loopback HTTP with mocked upstream', 'cold_ms':miss,
                               'hit_median_ms':statistics.median(hits), 'hit_max_ms':max(hits),
-                              'hits':len(hits), 'upstream_calls':1}))
+                              'hits':len(hits), 'concurrent_hits':len(concurrent),
+                              'concurrent_workers':4, 'concurrent_median_ms':statistics.median(concurrent),
+                              'concurrent_max_ms':max(concurrent), 'upstream_calls':1}))
         finally:
             server.shutdown()
             thread.join(3)
