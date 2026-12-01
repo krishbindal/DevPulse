@@ -77,3 +77,6 @@ PR #30 merged after four successful workflows. Proposed PEP 621 root pyproject d
 
 - PR #42 merged after five successful workflows.
 - Static review bounds: independent five-file limit and partial evidence preservation; fresh CI required.
+
+- PR #44 merged after five passing workflows; static review bounds integrated.
+- PR #45 introduces optional shared access authentication and validates local authority before challenges. TLS and multi-user authorization remain separate requirements.
