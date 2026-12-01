@@ -22,6 +22,7 @@ def summarize_tree(data):
     root_package = None
     root_requirements = None
     root_lock = None
+    root_pyproject = None
     python_count = 0
     python_candidates = []
     manifests, workflows, docs, tests = [], [], [], []
@@ -56,6 +57,8 @@ def summarize_tree(data):
             sha,size=entry.get('sha'),entry.get('size')
             if isinstance(sha,str) and SHA.fullmatch(sha) and type(size) is int and 0<=size<=MAX_SOURCE_BYTES:
                 python_candidates.append({'path':path,'sha':sha,'size':size})
+        if path == 'pyproject.toml':
+            root_pyproject = {'sha':entry.get('sha'),'size':entry.get('size')}
         if path == 'package-lock.json':
             root_lock = {'sha':entry.get('sha'),'size':entry.get('size')}
         if path == 'requirements.txt':
@@ -76,7 +79,7 @@ def summarize_tree(data):
     return {'status':'partial' if data['truncated'] else 'ok',
             'tree_sha':data['sha'],'truncated':data['truncated'],
             'root_package_json':root_package,'root_requirements_txt':root_requirements,
-            'root_package_lock_json':root_lock,
+            'root_package_lock_json':root_lock, 'root_pyproject_toml':root_pyproject,
             'python_sources':{'observed_count':python_count,'eligible_count':len(python_candidates),
                               'sample':sorted(python_candidates,key=lambda item:item['path'])[:MAX_FILES]},
             'observed':{k:counts[k] for k in ('files','directories','symlinks','submodules')},
