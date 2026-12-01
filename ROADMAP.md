@@ -71,3 +71,9 @@ PR #30 merged after four successful workflows. Proposed PEP 621 root pyproject d
 
 - PR #39 merged after four successful workflows: cache eligibility includes pyproject evidence.
 - HTTP benchmark run 46612729177: 50 sequential and 40 concurrent cache hits, four workers, one mocked upstream call; sequential median 0.502 ms, concurrent median 1.890 ms, concurrent maximum 3.993 ms. Local fixture only; production load unverified.
+
+- PR #41 merged after five successful workflows; integrated HTTP benchmark supersedes #40.
+- PR #42 adds loopback scan Host validation, including missing and duplicate header regression cases. Not production authentication; wildcard listener unchanged.
+
+- PR #42 merged after five successful workflows.
+- PR #43 independently caps static review at five files, preserves partial evidence and uses constant-time top-level AST membership checks; verification pending.
