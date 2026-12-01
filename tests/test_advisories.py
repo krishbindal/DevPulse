@@ -45,7 +45,7 @@ class AdvisoryTests(unittest.TestCase):
         def fetch(*a,**kw):
             self.fail('unexpected network request')
         self.assertEqual(lookup_advisories({},fetch)['status'],'unavailable')
-        self.assertEqual(lookup_advisories({'python_dependencies':{'status':'not_found'},'npm_dependencies':{'status':'not_found'},'npm_lockfile':{'status':'not_found'}},fetch)['status'],'not_applicable')
+        self.assertEqual(lookup_advisories({'python_dependencies':{'status':'not_found'},'npm_dependencies':{'status':'not_found'},'pyproject_dependencies':{'status':'not_found'},'npm_lockfile':{'status':'not_found'}},fetch)['status'],'not_applicable')
         self.assertEqual(scan('a/b',fake({'full_name':'a/b'}),advisory_fetch=fetch)['advisories']['status'],'not_analyzed')
     def test_cap_and_dedup(self):
         data={'python_dependencies':{'entries':[{'name':f'pkg{i}','declared_version':'1.0'} for i in range(51)]+[{'name':'pkg0','declared_version':'1.0'}]}}
@@ -58,7 +58,7 @@ class AdvisoryTests(unittest.TestCase):
         self.assertEqual(r['status'],'unavailable')
 
     def test_complete_supported_manifest_scope(self):
-        data={'python_dependencies':{'status':'not_found'},'npm_dependencies':{'status':'ok','entries':[{'name':'lodash','declared_spec':'4.17.20'}]},'npm_lockfile':{'status':'not_found'}}
+        data={'python_dependencies':{'status':'not_found'},'npm_dependencies':{'status':'ok','entries':[{'name':'lodash','declared_spec':'4.17.20'}]},'pyproject_dependencies':{'status':'not_found'},'npm_lockfile':{'status':'not_found'}}
         r=lookup_advisories(data,fake({'results':[{}]}))
         self.assertEqual(r['status'],'ok')
         self.assertFalse(r['coverage_limited'])
@@ -87,7 +87,7 @@ class AdvisoryTests(unittest.TestCase):
     def test_locked_and_declared_dedup_and_provenance(self):
         data={'python_dependencies':{'status':'not_found'},
               'npm_dependencies':{'status':'ok','entries':[{'name':'lodash','declared_spec':'4.17.20'}]},
-              'npm_lockfile':{'status':'ok','entries':[{'name':'lodash','locked_version':'4.17.20'},{'name':'nested','locked_version':'1.0.0'}]}}
+              'pyproject_dependencies':{'status':'not_found'},'npm_lockfile':{'status':'ok','entries':[{'name':'lodash','locked_version':'4.17.20'},{'name':'nested','locked_version':'1.0.0'}]}}
         def fetch(req,timeout):
             self.assertEqual(json.loads(req.data)['queries'],[
                 {'package':{'ecosystem':'npm','name':'lodash'},'version':'4.17.20'},
@@ -128,3 +128,22 @@ class AdvisoryTests(unittest.TestCase):
         r=lookup_advisories(data,lambda *a,**kw:self.fail('unexpected lookup'))
         self.assertEqual(r['status'],'partial')
         self.assertEqual(r['lockfile_coverage']['ineligible_pairs'],1)
+
+    def test_pyproject_dedup_and_coverage(self):
+        data = {'python_dependencies': {'status':'ok','entries':[{'name':'django','declared_version':'3.0'}]},
+                'npm_dependencies': {'status':'not_found'}, 'npm_lockfile': {'status':'not_found'},
+                'pyproject_dependencies': {'status':'partial','unsupported_declarations':1,
+                    'entries':[{'name':'django','declared_version':'3.0'},
+                               {'name':'other','declared_version':'2.0'},
+                               {'name':'bare','declared_version':None}]}}
+        def fetch(req, timeout):
+            self.assertEqual(json.loads(req.data)['queries'], [
+                {'package':{'ecosystem':'PyPI','name':'django'},'version':'3.0'},
+                {'package':{'ecosystem':'PyPI','name':'other'},'version':'2.0'}])
+            return io.BytesIO(b'{"results":[{},{}]}')
+        result = lookup_advisories(data, fetch)
+        self.assertEqual(result['queried_versions'], 2)
+        self.assertEqual(result['entries'][0]['evidence'], ['declaration','pyproject'])
+        self.assertEqual(result['entries'][1]['evidence'], ['pyproject'])
+        self.assertEqual(result['status'], 'partial')
+        self.assertEqual(result['pyproject_coverage']['ineligible_observed_declarations'], 1)
