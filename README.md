@@ -99,3 +99,7 @@ Run `python -m scripts.benchmark_static` to measure 20 iterations of a synthetic
 Recorded baseline (2026-12-01, [CI run 46609863549](https://github.com/krishbindal/DevPulse/actions/runs/46609863549), Python 3.12.16, Linux x86_64): 52,023 source bytes, 2,000 synthetic matches per iteration, 20 iterations, median 54.76 ms, maximum 58.92 ms, peak traced allocation 8,826,695 bytes. This is one synthetic run, not an end-to-end SLA or total process memory measurement.
 
 Run `python -m scripts.benchmark_http` for one cold request, 50 sequential cache hits and 40 cache hits across four workers. The real loopback server uses a mocked upstream scanner; this measures local HTTP/cache behavior, not external API or production latency.
+
+### Optional access gate
+
+Set `DEVPULSE_ACCESS_PASSWORD` in the server environment to a randomly generated 24–256 printable ASCII character secret. Restart the server and authenticate as `devpulse` with that password. Dashboard, assets and scan API require HTTP Basic authentication; `/health` remains public. Unset the variable for the original local-only behavior. Never commit the secret. Basic authentication is not encrypted by HTTP: use loopback or a trusted TLS reverse proxy, never expose this prototype directly to the internet. This is a shared access gate, not multi-user identity or authorization.
