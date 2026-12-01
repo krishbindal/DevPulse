@@ -6,6 +6,8 @@ on:
       - 'devpulse/**'
       - 'scripts/live_smoke.py'
       - 'scripts/benchmark_static.py'
+      - 'README.md'
+      - 'ROADMAP.md'
       - '.github/workflows/live-smoke.yml'
   push:
     branches: [main]
@@ -13,6 +15,8 @@ on:
       - 'devpulse/**'
       - 'scripts/live_smoke.py'
       - 'scripts/benchmark_static.py'
+      - 'README.md'
+      - 'ROADMAP.md'
       - '.github/workflows/live-smoke.yml'
 permissions:
   contents: read

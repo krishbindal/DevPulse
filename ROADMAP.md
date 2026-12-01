@@ -66,3 +66,5 @@ PR #30 merged after four successful workflows. Proposed PEP 621 root pyproject d
 
 - PR #36 merged after four passing workflows: pattern capture alias shadowing.
 - PR #37 adds reproducible offline AST benchmark and CI execution; measured results pending.
+
+- PR #37 merged after four passing workflows. Recorded offline benchmark baseline: median 54.76 ms, maximum 58.92 ms, 8,826,695 peak traced bytes, 20 iterations; run 46609863549. End-to-end load testing remains outstanding.
