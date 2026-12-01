@@ -80,3 +80,6 @@ PR #30 merged after four successful workflows. Proposed PEP 621 root pyproject d
 
 - PR #44 merged after five passing workflows; static review bounds integrated.
 - PR #45 introduces optional shared access authentication and validates local authority before challenges. TLS and multi-user authorization remain separate requirements.
+
+- PR #45 merged after five successful workflows.
+- Printable report integration replaces #46 after roadmap conflict; fresh CI required.
