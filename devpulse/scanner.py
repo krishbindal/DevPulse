@@ -56,7 +56,9 @@ def fetch_json(endpoint, fetch):
     return data
 
 
-def scan(value, fetch=urlopen, *, include_languages=False, include_inventory=False, include_ci=False, include_dependencies=False, include_advisories=False, advisory_fetch=urlopen, include_static=False):
+def scan(value, fetch=urlopen, *, include_languages=False, include_inventory=False, include_ci=False, include_dependencies=False, include_advisories=False, advisory_fetch=urlopen, include_static=False, source_limit=5):
+    if type(source_limit) is not int or source_limit not in (5, 50, 200):
+        raise ValueError('Invalid source budget.')
     owner, repo = parse_repository(value)
     endpoint = 'https://api.github.com/repos/' + quote(owner, safe='') + '/' + quote(repo, safe='')
     data = fetch_json(endpoint, fetch)
@@ -95,7 +97,7 @@ def scan(value, fetch=urlopen, *, include_languages=False, include_inventory=Fal
         else:
             source = endpoint + '/git/trees/' + quote(branch, safe='') + '?recursive=1'
             try:
-                result['inventory'] = summarize_tree(fetch_json(source, fetch))
+                result['inventory'] = summarize_tree(fetch_json(source, fetch), source_limit=source_limit)
                 result['inventory'].update(source=source, branch=branch)
             except (ScanError, ValueError) as exc:
                 result['inventory'] = {'status':'unavailable','source':source,'error':str(exc)}
@@ -190,12 +192,20 @@ def scan(value, fetch=urlopen, *, include_languages=False, include_inventory=Fal
     result['advisories'] = lookup_advisories(result, advisory_fetch) if include_advisories else {'status':'not_analyzed'}
     result['static_python'] = {'status':'not_analyzed'}
     if include_static:
+        stopped = False
         def source_blob(sha):
+            nonlocal stopped
+            if stopped:
+                raise ValueError('Source requests stopped after upstream denial.')
             try:
                 return fetch_json(endpoint+'/git/blobs/'+sha,fetch)
             except ScanError as exc:
+                if 'rate limited' in str(exc):
+                    stopped = True
                 raise ValueError('Source blob unavailable.') from exc
-        result['static_python']=review_sample(result['inventory'],source_blob)
+        result['static_python']=review_sample(result['inventory'],source_blob,source_limit=source_limit)
+        result['static_python']['source_limit']=source_limit
+        result['static_python']['upstream_denied']=stopped
         result['static_python']['source']=endpoint+'/git/blobs/'
         result['static_python']['tree_sha']=result['inventory'].get('tree_sha')
     result['practices']=assess_practices(result['inventory'],result['ci']) if include_inventory or include_ci else {'status':'not_analyzed'}
