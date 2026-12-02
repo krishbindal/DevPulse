@@ -124,6 +124,13 @@ $('offline-form').addEventListener('submit',async e=>{
  const heading=document.createElement('li');heading.textContent='Complexity review: '+m.status+' · '+m.analyzed_files+'/'+m.observed_files+' Python files · '+m.observed_functions+' functions observed; estimates, not quality scores.';$('offline-findings').append(heading);
  for(const f of m.functions){const li=document.createElement('li');li.textContent=f.path+':'+f.line+' · complexity '+f.complexity_estimate+' · '+f.lines+' lines · nesting '+f.control_nesting;$('offline-findings').append(li)}
  }
+ const js=report.static_javascript;
+ if(js!==undefined){
+ if(!js||!['ok','partial','unavailable','not_applicable'].includes(js.status)||![js.observed_files,js.selected_files,js.analyzed_files,js.observed_findings].every(count)||js.analyzed_files>js.selected_files||js.selected_files>js.observed_files||js.selected_files>200||!Array.isArray(js.findings)||js.findings.length>100||js.findings.length>js.observed_findings||!js.findings.every(f=>f&&typeof f.path==='string'&&['JS001','JS002','JS003'].includes(f.rule)&&count(f.line)&&f.line>0))throw new Error('Invalid JavaScript review section.');
+ const labels={JS001:'Debugger statement candidate',JS002:'Direct eval candidate',JS003:'Disabled TLS verification candidate'};
+ const heading=document.createElement('li');heading.textContent='JavaScript-family review: '+js.status+' · '+js.analyzed_files+'/'+js.observed_files+' files · '+js.observed_findings+' textual candidates; not confirmed vulnerabilities.';$('offline-findings').append(heading);
+ for(const f of js.findings){const li=document.createElement('li');li.textContent=f.path+':'+f.line+' · '+labels[f.rule];$('offline-findings').append(li)}
+ }
  $('offline-result').hidden=false;$('offline-status').textContent='Imported locally; evidence supplied by the file, not independently verified.';
  }catch(err){$('offline-status').textContent=err instanceof SyntaxError?'Invalid JSON report.':err.message||'Import failed.'}finally{$('offline-submit').disabled=false}
 });

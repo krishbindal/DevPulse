@@ -26,14 +26,15 @@ def inspect_source(source):
             'scope':'line-based textual candidates only; no parsing, execution or confirmed vulnerabilities'}
 
 
-def review_sample(inventory, fetch_blob):
+def review_sample(inventory, fetch_blob, *, source_limit=5):
     from .dependencies import decode_manifest, SHA
-    from .static_python import MAX_FILES
+    if type(source_limit) is not int or not 1 <= source_limit <= 200:
+        raise ValueError('Invalid source budget.')
     if inventory.get('status') not in ('ok','partial'):
         return {'status':'unavailable','error':'Repository tree evidence unavailable.'}
     candidates=inventory.get('javascript_sources',{})
     sample=candidates.get('sample',[])
-    files=sample[:MAX_FILES]
+    files=sample[:source_limit]
     observed=candidates.get('observed_count',0)
     result={'status':'ok','scope':'bounded line-based textual candidates; not a parser or confirmed vulnerabilities',
             'observed_files':observed,'selected_files':len(files),'analyzed_files':0,
