@@ -12,6 +12,7 @@ from .python_requirements import summarize_requirements
 from .pyproject import summarize_pyproject
 from .advisories import lookup_advisories
 from .lockfile import summarize_lockfile, MAX_LOCKFILE_BYTES
+from .pipfile_lock import summarize_pipfile_lock, MAX_PIPFILE_LOCK_BYTES
 from .static_python import review_sample
 from .practices import assess_practices
 from .recommendations import recommend
@@ -191,6 +192,25 @@ def scan(value, fetch=urlopen, *, include_languages=False, include_inventory=Fal
                 result['npm_lockfile']['source'] = source
             except (ScanError,ValueError,RecursionError) as exc:
                 result['npm_lockfile'] = {'status':'unavailable','source':source,'error':'Unable to read a supported bounded npm lockfile.'}
+    result['pipfile_lock'] = {'status':'not_analyzed'}
+    if include_dependencies:
+        inv = result['inventory']
+        manifest = inv.get('root_pipfile_lock')
+        if inv['status'] not in ('ok','partial'):
+            result['pipfile_lock'] = {'status':'unavailable','error':'Repository inventory unavailable.'}
+        elif manifest is None:
+            result['pipfile_lock'] = {'status':'not_found'} if inv['status']=='ok' else {'status':'unavailable','error':'Partial tree; Pipfile.lock presence unknown.'}
+        elif not isinstance(manifest.get('sha'),str) or not SHA.fullmatch(manifest['sha']):
+            result['pipfile_lock'] = {'status':'unavailable','error':'Pipfile.lock blob SHA unavailable.'}
+        elif type(manifest.get('size')) is not int or not 0 <= manifest['size'] <= MAX_PIPFILE_LOCK_BYTES:
+            result['pipfile_lock'] = {'status':'unavailable','error':'Pipfile.lock size unknown or above 1 MB limit.'}
+        else:
+            source = endpoint + '/git/blobs/' + manifest['sha']
+            try:
+                result['pipfile_lock'] = summarize_pipfile_lock(fetch_json(source,fetch),manifest['sha'])
+                result['pipfile_lock']['source'] = source
+            except (ScanError, ValueError, RecursionError, OverflowError):
+                result['pipfile_lock'] = {'status':'unavailable','source':source,'error':'Unable to read a supported bounded Pipfile.lock.'}
     result['advisories'] = lookup_advisories(result, advisory_fetch) if include_advisories else {'status':'not_analyzed'}
     result['static_python'] = {'status':'not_analyzed'}
     if include_static:
