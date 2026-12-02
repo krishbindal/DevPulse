@@ -24,3 +24,42 @@ def inspect_source(source):
     return {'findings':findings,'observed_findings':observed,
             'findings_truncated':observed>MAX_FINDINGS,
             'scope':'line-based textual candidates only; no parsing, execution or confirmed vulnerabilities'}
+
+
+def review_sample(inventory, fetch_blob):
+    from .dependencies import decode_manifest, SHA
+    from .static_python import MAX_FILES
+    if inventory.get('status') not in ('ok','partial'):
+        return {'status':'unavailable','error':'Repository tree evidence unavailable.'}
+    candidates=inventory.get('javascript_sources',{})
+    sample=candidates.get('sample',[])
+    files=sample[:MAX_FILES]
+    observed=candidates.get('observed_count',0)
+    result={'status':'ok','scope':'bounded line-based textual candidates; not a parser or confirmed vulnerabilities',
+            'observed_files':observed,'selected_files':len(files),'analyzed_files':0,
+            'failed_files':[],'analyzed_evidence':[],'findings':[],'observed_findings':0}
+    if inventory.get('status')=='partial' or inventory.get('truncated') or observed>len(files) or len(sample)>len(files):
+        result['status']='partial'
+    for item in files:
+        sha,path=item['sha'],item['path']
+        try:
+            if not isinstance(sha,str) or not SHA.fullmatch(sha):
+                raise ValueError('Invalid blob SHA.')
+            review=inspect_source(decode_manifest(fetch_blob(sha),sha,max_bytes=MAX_SOURCE_BYTES))
+        except (ValueError,RecursionError,OverflowError):
+            result['failed_files'].append({'path':path,'blob_sha':sha})
+            result['status']='partial'
+            continue
+        result['analyzed_files']+=1
+        result['analyzed_evidence'].append({'path':path,'blob_sha':sha})
+        result['observed_findings']+=review['observed_findings']
+        remaining=MAX_FINDINGS-len(result['findings'])
+        result['findings'].extend(dict(m,path=path,blob_sha=sha) for m in review['findings'][:remaining])
+    result['findings_truncated']=result['observed_findings']>MAX_FINDINGS
+    if result['findings_truncated']:
+        result['status']='partial'
+    if files and not result['analyzed_files']:
+        result.update(status='unavailable',error='No selected JavaScript file could be reviewed.')
+    elif not files and not observed and result['status']=='ok':
+        result['status']='not_applicable'
+    return result
