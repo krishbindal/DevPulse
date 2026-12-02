@@ -9,6 +9,7 @@ import subprocess
 from pathlib import Path
 from .static_python import review_sample, MAX_SOURCE_BYTES, MAX_FINDINGS
 from .secret_review import inspect_secrets
+from .complexity import inspect_complexity
 from .dependencies import decode_manifest
 
 def scan_local(directory, source_limit=200):
@@ -76,7 +77,24 @@ def scan_local(directory, source_limit=200):
         secrets['status']='unavailable'
     elif not observed:
         secrets['status']='not_applicable'
-    return {'source':'local committed Git snapshot','commit_sha':commit,'static_python':python_review,'secret_review':secrets}
+    metrics={'status':'ok','scope':'Syntactic function complexity estimates; not a quality score','observed_files':observed,'selected_files':len(selected),'analyzed_files':0,'observed_functions':0,'functions':[]}
+    for item in selected:
+        sha=item['sha']
+        try:
+            result=inspect_complexity(decode_manifest(blob(sha),sha,max_bytes=MAX_SOURCE_BYTES))
+        except (ValueError,SyntaxError,RecursionError,OverflowError):
+            continue
+        metrics['analyzed_files']+=1
+        metrics['observed_functions']+=result['observed_functions']
+        metrics['functions'].extend(dict(m,path=item['path'],blob_sha=sha) for m in result['functions'])
+        metrics['functions'].sort(key=lambda m:(-m['complexity_estimate'],-m['lines'],m['path'],m['line']))
+        del metrics['functions'][MAX_FINDINGS:]
+    metrics['functions_truncated']=metrics['observed_functions']>len(metrics['functions'])
+    if metrics['analyzed_files']<observed:
+        metrics['status']='partial' if metrics['analyzed_files'] else 'unavailable'
+    elif not observed:
+        metrics['status']='not_applicable'
+    return {'source':'local committed Git snapshot','commit_sha':commit,'static_python':python_review,'secret_review':secrets,'complexity':metrics}
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
