@@ -1,0 +1,66 @@
+"""Offline review of committed Git blobs; never execute repository code."""
+import argparse
+import base64
+import hashlib
+import json
+import os
+import re
+import subprocess
+from pathlib import Path
+from .static_python import review_sample, MAX_SOURCE_BYTES
+
+def scan_local(directory, source_limit=200):
+    if type(source_limit) is not int or not 1 <= source_limit <= 200:
+        raise ValueError('Invalid source budget.')
+    root=Path(directory).resolve(strict=True)
+    env={k:v for k,v in os.environ.items() if not k.upper().startswith('GIT_')}
+    env.update(GIT_NO_LAZY_FETCH='1',GIT_TERMINAL_PROMPT='0',GIT_CONFIG_NOSYSTEM='1',GIT_CONFIG_GLOBAL=os.devnull)
+    def git(*args):
+        return subprocess.check_output(['git','--no-replace-objects','-C',str(root),*args],
+                                       timeout=20,stderr=subprocess.DEVNULL,env=env)
+    commit=git('rev-parse','--verify','HEAD^{commit}').decode().strip()
+    if not re.fullmatch(r'[0-9a-f]{40}',commit):
+        raise ValueError('Only SHA-1 Git repositories are supported.')
+    raw=git('ls-tree','-r','-z','-l',commit)
+    if len(raw)>4_000_000:
+        raise ValueError('Tree exceeds supported size.')
+    files=[]
+    observed=0
+    for record in raw.split(b'\0'):
+        if not record:
+            continue
+        metadata,path=record.split(b'\t',1)
+        mode,kind,sha,size=metadata.split()
+        if kind!=b'blob' or mode not in (b'100644',b'100755') or not path.endswith(b'.py'):
+            continue
+        observed+=1
+        if int(size)<=MAX_SOURCE_BYTES:
+            files.append({'path':path.decode('utf-8','replace'),'sha':sha.decode(),'size':int(size)})
+    files.sort(key=lambda item:item['path'])
+    selected=files[:source_limit]
+    allowed={item['sha']:item['size'] for item in selected}
+    def blob(sha):
+        if sha not in allowed:
+            raise ValueError('Unselected blob.')
+        try:
+            data=git('cat-file','blob',sha)
+        except (subprocess.SubprocessError,OSError) as exc:
+            raise ValueError('Local blob unavailable.') from exc
+        if len(data)!=allowed[sha] or hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()!=sha:
+            raise ValueError('Local blob integrity mismatch.')
+        return {'sha':sha,'size':len(data),'encoding':'base64','content':base64.b64encode(data).decode()}
+    inventory={'status':'ok','truncated':False,'python_sources':{'observed_count':observed,'eligible_count':len(files),'sample':selected}}
+    return {'source':'local committed Git snapshot','commit_sha':commit,'static_python':review_sample(inventory,blob,source_limit=source_limit)}
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('directory')
+    parser.add_argument('--limit',type=int,choices=(5,50,200),default=200)
+    args=parser.parse_args()
+    try:
+        print(json.dumps(scan_local(args.directory,args.limit),indent=2))
+    except (ValueError,OSError,subprocess.SubprocessError):
+        parser.exit(1,'Local scan failed: invalid or unavailable Git snapshot.\n')
+
+if __name__=='__main__':
+    main()
