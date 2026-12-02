@@ -7,7 +7,9 @@ import os
 import re
 import subprocess
 from pathlib import Path
-from .static_python import review_sample, MAX_SOURCE_BYTES
+from .static_python import review_sample, MAX_SOURCE_BYTES, MAX_FINDINGS
+from .secret_review import inspect_secrets
+from .dependencies import decode_manifest
 
 def scan_local(directory, source_limit=200):
     if type(source_limit) is not int or not 1 <= source_limit <= 200:
@@ -39,7 +41,10 @@ def scan_local(directory, source_limit=200):
     files.sort(key=lambda item:item['path'])
     selected=files[:source_limit]
     allowed={item['sha']:item['size'] for item in selected}
+    cache={}
     def blob(sha):
+        if sha in cache:
+            return cache[sha]
         if sha not in allowed:
             raise ValueError('Unselected blob.')
         try:
@@ -48,9 +53,30 @@ def scan_local(directory, source_limit=200):
             raise ValueError('Local blob unavailable.') from exc
         if len(data)!=allowed[sha] or hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()!=sha:
             raise ValueError('Local blob integrity mismatch.')
-        return {'sha':sha,'size':len(data),'encoding':'base64','content':base64.b64encode(data).decode()}
+        cache[sha]={'sha':sha,'size':len(data),'encoding':'base64','content':base64.b64encode(data).decode()}
+        return cache[sha]
     inventory={'status':'ok','truncated':False,'python_sources':{'observed_count':observed,'eligible_count':len(files),'sample':selected}}
-    return {'source':'local committed Git snapshot','commit_sha':commit,'static_python':review_sample(inventory,blob,source_limit=source_limit)}
+    python_review=review_sample(inventory,blob,source_limit=source_limit)
+    secrets={'status':'ok','scope':'Credential pattern candidates in selected committed Python files only; values omitted','observed_files':observed,'selected_files':len(selected),'analyzed_files':0,'failed_files':0,'findings':[],'observed_findings':0}
+    for item in selected:
+        sha=item['sha']
+        try:
+            result=inspect_secrets(decode_manifest(blob(sha),sha,max_bytes=MAX_SOURCE_BYTES))
+        except (ValueError,UnicodeError,RecursionError,OverflowError):
+            secrets['failed_files']+=1
+            continue
+        secrets['analyzed_files']+=1
+        secrets['observed_findings']+=result['observed_findings']
+        remaining=MAX_FINDINGS-len(secrets['findings'])
+        secrets['findings'].extend(dict(m,path=item['path'],blob_sha=sha) for m in result['findings'][:remaining])
+    secrets['findings_truncated']=secrets['observed_findings']>MAX_FINDINGS
+    if secrets['failed_files'] or observed>len(selected) or secrets['findings_truncated']:
+        secrets['status']='partial'
+    if selected and not secrets['analyzed_files']:
+        secrets['status']='unavailable'
+    elif not observed:
+        secrets['status']='not_applicable'
+    return {'source':'local committed Git snapshot','commit_sha':commit,'static_python':python_review,'secret_review':secrets}
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
