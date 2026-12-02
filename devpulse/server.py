@@ -107,7 +107,7 @@ class Handler(BaseHTTPRequestHandler):
             if re.search(r'%(?![0-9A-Fa-f]{2})', url.query):
                 raise ValueError('Invalid percent encoding')
             params = parse_qs(url.query, keep_blank_values=True, max_num_fields=8, strict_parsing=True, errors='strict')
-            if set(params) - {'repo', 'advisories', 'static', 'ai'}:
+            if set(params) - {'repo', 'advisories', 'static', 'ai', 'mode'}:
                 raise ValueError('Unknown scan parameter')
             if len(params.get('repo',[]))!=1 or any(flag in params and params[flag] not in (['0'],['1']) for flag in ('advisories','static','ai')):
                 raise ValueError('Supply one repository and optional advisory/static/AI flags of 0 or 1.')
@@ -116,6 +116,12 @@ class Handler(BaseHTTPRequestHandler):
             advisory=params.get('advisories')==['1']
             static=params.get('static')==['1']
             ai=params.get('ai')==['1']
+            mode=params.get('mode',['quick'])
+            if mode not in (['quick'],['deep'],['full']):
+                raise ValueError('Invalid scan mode.')
+            budget={'quick':5,'deep':50,'full':200}[mode[0]]
+            if budget!=5 and (not static or self.server.server_address[0]!='127.0.0.1'):
+                raise ValueError('Expanded scans require static review and a loopback listener.')
             if ai:
                 expected=f'127.0.0.1:{self.server.server_port}'
                 if (self.server.server_address[0] != '127.0.0.1'
@@ -123,6 +129,8 @@ class Handler(BaseHTTPRequestHandler):
                         or sites != ['same-origin']):
                     return self.json_reply(403, {'error':'Local same-origin AI requests only'})
             key=(value,advisory,static,ai) if ai else (value,advisory,static)
+            if budget!=5:
+                key=key+(budget,)
             gate=self.server.scan_gate
             state,cached=gate.begin(key)
             if state=='hit':
@@ -135,6 +143,8 @@ class Handler(BaseHTTPRequestHandler):
                 options={'include_advisories':True} if advisory else {}
                 if static:
                     options['include_static']=True
+                if budget!=5:
+                    options['source_limit']=budget
                 report=scan(value,include_languages=True,include_inventory=True,include_ci=True,include_dependencies=True,**options)
                 if ai:
                     provider=self.server.ai_provider

@@ -91,3 +91,5 @@ PR #30 merged after four successful workflows. Proposed PEP 621 root pyproject d
 - Dashboard exposes JavaScript inventory coverage explicitly without claiming code analysis; saved report comparison includes pyproject status.
 
 - JARVIS real-world scan exposed 23 unsupported requirement lines and 5/178 Python source coverage. Recognize bounded ranges and simple platform markers, display constraints, retain exact-only OSV queries. Broader source scanning remains a priority.
+
+- Connect bounded Python review budgets (5/50/200) to local dashboard and API; stop upstream source requests after denial. Expanded audits are not comprehensive security certification. Verify real-world coverage and latency before raising budgets.
