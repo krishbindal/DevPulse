@@ -21,7 +21,7 @@ def summarize_pipfile_lock(blob, expected_sha):
         raise ValueError('Pipfile.lock sources unavailable or unsupported.')
     trusted=set()
     for source in sources:
-        if not isinstance(source,dict) or not isinstance(source.get('name'),str):
+        if not isinstance(source,dict) or type(source.get('name')) is not str or not re.fullmatch(r'[A-Za-z0-9_-]{1,100}',source['name']):
             raise ValueError('Invalid Pipfile.lock source.')
         if source.get('url') in PYPI_URLS and source.get('verify_ssl') is True:
             trusted.add(source['name'])
@@ -45,7 +45,7 @@ def summarize_pipfile_lock(blob, expected_sha):
                 excluded += 1
                 continue
             index = info.get('index', only_source)
-            if index not in trusted or type(index) is not str:
+            if type(index) is not str or index not in trusted:
                 excluded += 1
                 continue
             spec = info.get('version')
