@@ -11,7 +11,7 @@ def blob(value):
     raw=json.dumps(value).encode('utf-8')
     return {'sha':SHA,'size':len(raw),'encoding':'base64','content':base64.b64encode(raw).decode('ascii')}
 def data(default=None,develop=None):
-    return {'_meta':{'pipfile-spec':6},'default':default or {},'develop':develop or {}}
+    return {'_meta':{'pipfile-spec':6,'sources':[{'name':'pypi','url':'https://pypi.org/simple','verify_ssl':True}]},'default':default or {},'develop':develop or {}}
 
 class PipfileLockTests(unittest.TestCase):
     def test_exact_and_redacted_unsupported(self):
@@ -38,6 +38,20 @@ class PipfileLockTests(unittest.TestCase):
         self.assertEqual(out['excluded_records'],2)
         self.assertEqual(out['entries'][0]['name'],'ok')
         self.assertEqual(out['eligible_unique_versions'],1)
+
+    def test_spoofed_index_not_attributed_to_pypi(self):
+        payload=data({'foo':{'version':'==1.0','index':'pypi'}})
+        payload['_meta']['sources'][0]['url']='https://private.example/simple'
+        out=summarize_pipfile_lock(blob(payload),SHA)
+        self.assertEqual(out['eligible_unique_versions'],0)
+        self.assertEqual(out['excluded_records'],1)
+        self.assertEqual(out['status'],'partial')
+        self.assertNotIn('private.example',json.dumps(out))
+        payload=data({'foo':{'version':'==1.0'}})
+        payload['_meta']['sources'].append({'name':'alternate','url':'https://private.example/simple','verify_ssl':True})
+        out=summarize_pipfile_lock(blob(payload),SHA)
+        self.assertEqual(out['eligible_unique_versions'],0)
+        self.assertEqual(out['excluded_records'],1)
 
     def test_osv_pipfile_provenance_and_dedup(self):
         report={'python_dependencies':{'status':'ok','entries':[{'name':'django','declared_version':'3.2.1'}]},
