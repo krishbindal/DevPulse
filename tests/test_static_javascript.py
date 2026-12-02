@@ -18,3 +18,19 @@ class JavaScriptReviewTests(unittest.TestCase):
         self.assertTrue(result['findings_truncated'])
         with self.assertRaises(ValueError):
             inspect_source('x'*(MAX_SOURCE_BYTES+1))
+
+    def test_sample(self):
+        from unittest.mock import Mock, patch
+        from devpulse.static_javascript import review_sample
+        from devpulse.static_python import MAX_FILES
+        sample=[{'path':f'{i}.js','sha':'a'*40} for i in range(MAX_FILES+2)]
+        inv={'status':'ok','javascript_sources':{'observed_count':len(sample),'sample':sample}}
+        fetch=Mock(return_value={})
+        with patch('devpulse.dependencies.decode_manifest',return_value='debugger;'):
+            result=review_sample(inv,fetch)
+        self.assertEqual(fetch.call_count,MAX_FILES)
+        self.assertEqual(result['status'],'partial')
+        self.assertEqual(result['analyzed_files'],MAX_FILES)
+        self.assertEqual(result['findings'][0]['path'],'0.js')
+        with patch('devpulse.dependencies.decode_manifest',side_effect=ValueError):
+            self.assertEqual(review_sample(inv,fetch)['status'],'unavailable')
