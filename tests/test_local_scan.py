@@ -12,7 +12,7 @@ class LocalScanTests(unittest.TestCase):
             def git(*args):
                 return subprocess.check_output(['git','-C',tmp,*args],stderr=subprocess.DEVNULL)
             git('init')
-            (root/'example.py').write_text('eval("1")\n',encoding='utf-8')
+            (root/'example.py').write_text('def example():\n    eval("1")\n',encoding='utf-8')
             token='ghp_'+'a'*36
             (root/'credential.py').write_text('token = '+repr(token),encoding='utf-8')
             git('add','example.py','credential.py')
@@ -26,6 +26,9 @@ class LocalScanTests(unittest.TestCase):
             self.assertEqual(report['secret_review']['analyzed_files'],2)
             self.assertEqual(report['secret_review']['observed_findings'],1)
             self.assertNotIn(token,json.dumps(report))
+            self.assertEqual(report['complexity']['analyzed_files'],2)
+            self.assertEqual(report['complexity']['observed_functions'],1)
+            self.assertEqual(report['complexity']['functions'][0]['path'],'example.py')
             self.assertEqual(review['findings'][0]['rule'],'PY001')
     def test_invalid_limit(self):
         with self.assertRaises(ValueError):

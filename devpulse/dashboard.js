@@ -118,6 +118,12 @@ $('offline-form').addEventListener('submit',async e=>{
  const heading=document.createElement('li');heading.textContent='Credential review: '+sec.status+' · '+sec.analyzed_files+'/'+sec.observed_files+' Python files · '+sec.observed_findings+' pattern candidates';$('offline-findings').append(heading);
  for(const f of sec.findings){const li=document.createElement('li');li.textContent=f.path+':'+f.line+' · '+labels[f.rule];$('offline-findings').append(li)}
  }
+ const m=report.complexity;
+ if(m!==undefined){
+ if(!m||!['ok','partial','unavailable','not_applicable'].includes(m.status)||![m.observed_files,m.selected_files,m.analyzed_files,m.observed_functions].every(count)||m.analyzed_files>m.selected_files||m.selected_files>m.observed_files||m.selected_files>200||!Array.isArray(m.functions)||m.functions.length>100||m.functions.length>m.observed_functions||!m.functions.every(f=>f&&typeof f.path==='string'&&[f.line,f.lines,f.complexity_estimate,f.control_nesting].every(count)&&f.line>0&&f.lines>0&&f.complexity_estimate>0))throw new Error('Invalid complexity section.');
+ const heading=document.createElement('li');heading.textContent='Complexity review: '+m.status+' · '+m.analyzed_files+'/'+m.observed_files+' Python files · '+m.observed_functions+' functions observed; estimates, not quality scores.';$('offline-findings').append(heading);
+ for(const f of m.functions){const li=document.createElement('li');li.textContent=f.path+':'+f.line+' · complexity '+f.complexity_estimate+' · '+f.lines+' lines · nesting '+f.control_nesting;$('offline-findings').append(li)}
+ }
  $('offline-result').hidden=false;$('offline-status').textContent='Imported locally; evidence supplied by the file, not independently verified.';
  }catch(err){$('offline-status').textContent=err instanceof SyntaxError?'Invalid JSON report.':err.message||'Import failed.'}finally{$('offline-submit').disabled=false}
 });
