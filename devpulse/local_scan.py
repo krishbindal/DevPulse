@@ -3,6 +3,7 @@ import argparse
 import base64
 import hashlib
 import json
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -12,9 +13,11 @@ def scan_local(directory, source_limit=200):
     if type(source_limit) is not int or not 1 <= source_limit <= 200:
         raise ValueError('Invalid source budget.')
     root=Path(directory).resolve(strict=True)
+    env={k:v for k,v in os.environ.items() if not k.upper().startswith('GIT_')}
+    env.update(GIT_NO_LAZY_FETCH='1',GIT_TERMINAL_PROMPT='0',GIT_CONFIG_NOSYSTEM='1',GIT_CONFIG_GLOBAL=os.devnull)
     def git(*args):
         return subprocess.check_output(['git','--no-replace-objects','-C',str(root),*args],
-                                       timeout=20,stderr=subprocess.DEVNULL)
+                                       timeout=20,stderr=subprocess.DEVNULL,env=env)
     commit=git('rev-parse','--verify','HEAD^{commit}').decode().strip()
     if not re.fullmatch(r'[0-9a-f]{40}',commit):
         raise ValueError('Only SHA-1 Git repositories are supported.')
