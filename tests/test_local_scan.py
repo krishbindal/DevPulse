@@ -26,6 +26,7 @@ class LocalScanTests(unittest.TestCase):
             git('-c','user.name=Test','-c','user.email=test@example.invalid','commit','-m','fixture')
             (root/'example.py').write_text('pass\n',encoding='utf-8')
             (root/'untracked.py').write_text('pass\n',encoding='utf-8')
+            (root/'.env.staging').write_text('SERVICE_TOKEN='+assignment+'\n',encoding='utf-8')
             report=scan_local(root)
             self.assertEqual(report['commit_sha'],git('rev-parse','HEAD').decode().strip())
             review=report['static_python']
@@ -42,6 +43,10 @@ class LocalScanTests(unittest.TestCase):
             self.assertEqual({f['path'] for f in secrets['findings']},{'credential.py','app.js','app.ts','settings.json','settings.yaml','settings.toml','.env.local'})
             self.assertNotIn(token,json.dumps(report))
             self.assertNotIn(assignment,json.dumps(report))
+            small=scan_local(root,1)['secret_review']
+            self.assertEqual(small['selected_files'],3)
+            self.assertEqual(small['status'],'partial')
+            self.assertEqual(small['observed_files'],8)
             self.assertEqual(report['complexity']['analyzed_files'],2)
             self.assertEqual(report['complexity']['observed_functions'],1)
             self.assertEqual(report['complexity']['functions'][0]['path'],'example.py')
