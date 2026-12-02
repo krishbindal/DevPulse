@@ -169,7 +169,7 @@ function parseOfflineComparison(report){
    locations.set(JSON.stringify([f.rule,f.path,f.line]),{rule:f.rule,path:f.path,line:f.line});
   }
   sections[key]={status:raw.status,coverage:raw.analyzed_files+'/'+observed,locations,
-   complete:raw.status==='ok'&&raw.analyzed_files===raw.selected_files&&raw.selected_files===observed&&raw.findings.length===raw.observed_findings&&raw.findings_truncated!==true};
+   complete:raw.status==='ok'&&raw.analyzed_files===raw.selected_files&&raw.selected_files===observed&&raw.findings.length===raw.observed_findings&&raw.findings_truncated===false};
  }
  return {commit:report.commit_sha,sections};
 }
