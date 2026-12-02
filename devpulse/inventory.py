@@ -12,7 +12,9 @@ MANIFESTS = {'package.json','package-lock.json','pnpm-lock.yaml','yarn.lock',
              'composer.json','composer.lock','packages.lock.json','bun.lock','bun.lockb'}
 MAX_EXAMPLES = 50
 
-def summarize_tree(data):
+def summarize_tree(data, *, source_limit=MAX_FILES):
+    if type(source_limit) is not int or not 1 <= source_limit <= 200:
+        raise ValueError('Source limit must be between 1 and 200.')
     if (not isinstance(data, dict) or type(data.get('truncated')) is not bool
             or not isinstance(data.get('tree'), list) or not isinstance(data.get('sha'), str)):
         raise ValueError('Unexpected GitHub tree response.')
@@ -88,9 +90,9 @@ def summarize_tree(data):
             'root_package_json':root_package,'root_requirements_txt':root_requirements,
             'root_package_lock_json':root_lock, 'root_pyproject_toml':root_pyproject,
             'javascript_sources':{'observed_count':javascript_count,'eligible_count':len(javascript_candidates),
-                                  'sample':sorted(javascript_candidates,key=lambda item:item['path'])[:MAX_FILES]},
+                                  'sample':sorted(javascript_candidates,key=lambda item:item['path'])[:source_limit]},
             'python_sources':{'observed_count':python_count,'eligible_count':len(python_candidates),
-                              'sample':sorted(python_candidates,key=lambda item:item['path'])[:MAX_FILES]},
+                              'sample':sorted(python_candidates,key=lambda item:item['path'])[:source_limit]},
             'observed':{k:counts[k] for k in ('files','directories','symlinks','submodules')},
             'top_directories':[{'path':k,'observed_files':v} for k,v in sorted(roots.items(),key=lambda i:(-i[1],i[0]))[:20]],
             'practice_documents':{key:evidence(items) for key,items in practice_docs.items()},

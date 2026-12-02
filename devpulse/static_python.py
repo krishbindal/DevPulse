@@ -73,12 +73,14 @@ def inspect_source(source):
             matches.append({'rule':rule,'line':node.lineno,'message':RULES[rule]})
     return sorted(matches,key=lambda m:(m['line'],m['rule']))
 
-def review_sample(inventory, fetch_blob):
+def review_sample(inventory, fetch_blob, *, source_limit=MAX_FILES):
+    if type(source_limit) is not int or not 1 <= source_limit <= 200:
+        raise ValueError('Source limit must be between 1 and 200.')
     if inventory.get('status') not in ('ok','partial'):
         return {'status':'unavailable','error':'Repository tree evidence unavailable.'}
     candidates=inventory.get('python_sources',{})
     sample=candidates.get('sample',[])
-    files=sample[:MAX_FILES]
+    files=sample[:source_limit]
     observed=candidates.get('observed_count',0)
     eligible=candidates.get('eligible_count',0)
     result={'status':'ok','scope':'bounded Python AST heuristics; not a complete security audit',
