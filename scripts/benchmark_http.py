@@ -12,7 +12,7 @@ from devpulse.server import DevPulseServer, Handler
 def main():
     report = {'full_name': 'fixture/repo', 'scanned_at': 'synthetic'}
     for key in ('languages','inventory','ci','npm_dependencies','python_dependencies',
-                'pyproject_dependencies','npm_lockfile','advisories','static_python',
+                'pyproject_dependencies','npm_lockfile','pipfile_lock','advisories','static_python',
                 'practices','recommendations'):
         report[key] = {'status': 'ok'}
     with DevPulseServer(('127.0.0.1', 0), Handler) as server:
