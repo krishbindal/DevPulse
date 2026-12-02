@@ -89,9 +89,9 @@ def lookup_advisories(report, fetch=urlopen):
                     'excluded_records':pip.get('excluded_records',0),
                     'ineligible_pairs':pip_ineligible,
                     'entries_truncated':bool(pip.get('entries_truncated'))}
-    pip_limited = (pip_status not in ('ok','not_found')
+    pip_limited = (bool(pip) and (pip_status not in ('ok','not_found')
                    or pip_coverage['excluded_records'] or pip_coverage['entries_truncated']
-                   or pip_ineligible)
+                   or pip_ineligible))
     coverage_limited = any(
         item['manifest_status'] not in ('ok','not_found')
         or item['entries_truncated'] or item['ineligible_observed_declarations']
