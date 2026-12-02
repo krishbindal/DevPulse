@@ -23,6 +23,8 @@ def summarize_tree(data):
     root_requirements = None
     root_lock = None
     root_pyproject = None
+    javascript_count = 0
+    javascript_candidates = []
     python_count = 0
     python_candidates = []
     manifests, workflows, docs, tests = [], [], [], []
@@ -52,6 +54,11 @@ def summarize_tree(data):
         kind=document_kind(path)
         if kind:
             practice_docs[kind].append(path)
+        if p.suffix in ('.js','.mjs','.cjs','.jsx'):
+            javascript_count += 1
+            sha,size=entry.get('sha'),entry.get('size')
+            if isinstance(sha,str) and SHA.fullmatch(sha) and type(size) is int and 0<=size<=MAX_SOURCE_BYTES:
+                javascript_candidates.append({'path':path,'sha':sha,'size':size})
         if p.suffix == '.py':
             python_count += 1
             sha,size=entry.get('sha'),entry.get('size')
@@ -80,6 +87,8 @@ def summarize_tree(data):
             'tree_sha':data['sha'],'truncated':data['truncated'],
             'root_package_json':root_package,'root_requirements_txt':root_requirements,
             'root_package_lock_json':root_lock, 'root_pyproject_toml':root_pyproject,
+            'javascript_sources':{'observed_count':javascript_count,'eligible_count':len(javascript_candidates),
+                                  'sample':sorted(javascript_candidates,key=lambda item:item['path'])[:MAX_FILES]},
             'python_sources':{'observed_count':python_count,'eligible_count':len(python_candidates),
                               'sample':sorted(python_candidates,key=lambda item:item['path'])[:MAX_FILES]},
             'observed':{k:counts[k] for k in ('files','directories','symlinks','submodules')},

@@ -83,3 +83,6 @@ PR #30 merged after four successful workflows. Proposed PEP 621 root pyproject d
 
 - PR #45 merged after five successful workflows.
 - Printable report integration replaces #46 after roadmap conflict; fresh CI required.
+
+- PR #47 merged after five successful workflows; printable reports integrated.
+- JavaScript source inventory adds bounded regular .js/.mjs/.cjs/.jsx candidates; no JavaScript parsing or security findings yet.
