@@ -113,22 +113,19 @@ function renderOfflineSteps(reviews,complexity){
  }
  const ranked=[...unique.values()].sort((a,b)=>(a.rule.startsWith('SEC')?0:a.rule.startsWith('PY')?1:2)-(b.rule.startsWith('SEC')?0:b.rule.startsWith('PY')?1:2)||a.path.localeCompare(b.path)||a.line-b.line||a.rule.localeCompare(b.rule));
  const prompts=ranked.slice(0,20);
- if(prompts.length<20&&complexity?.status!=='unavailable'){
-  let added=0;
-  for(const f of (complexity?.functions||[])){
-   if(f.complexity_estimate<20||added>=5||prompts.length>=20)break;
-   prompts.push({...f,rule:'COMPLEXITY'});
-   added++;
-  }
- }
+ const complex=complexity&&['ok','partial'].includes(complexity.status)
+  ?complexity.functions.filter(f=>f.complexity_estimate>=20).sort((a,b)=>b.complexity_estimate-a.complexity_estimate||a.path.localeCompare(b.path)||a.line-b.line):[];
+ const shownComplex=Math.min(5,20-prompts.length,complex.length);
+ for(const f of complex.slice(0,shownComplex))prompts.push({...f,rule:'COMPLEXITY'});
  for(const f of prompts){
   const li=document.createElement('li');
   li.textContent=f.path+':'+f.line+' · '+(f.rule==='COMPLEXITY'?'Complexity estimate '+f.complexity_estimate+' — Consider smaller functions and focused tests; not a quality or security score.':f.rule+' — '+OFFLINE_REVIEW[f.rule]);
   container.append(li);
  }
- const omitted=Math.max(0,ranked.length-prompts.filter(f=>f.rule!=='COMPLEXITY').length);
+ const omitted=Math.max(0,ranked.length-Math.min(ranked.length,20));
+ const omittedComplex=complex.length-shownComplex;
  $('offline-triage-status').textContent=prompts.length
-  ?'Fixed review prompts from local evidence; '+prompts.length+' displayed'+(omitted?' · '+omitted+' additional pattern locations omitted.':'')+' Check findings privately; no exploitability or security rating is inferred.'
+  ?'Fixed review prompts from local evidence; '+prompts.length+' displayed'+(omitted?' · '+omitted+' additional pattern locations omitted.':'')+(omittedComplex?' · '+omittedComplex+' additional complexity locations omitted.':'')+' Check findings privately; no exploitability or security rating is inferred.'
   :'No prompts generated from the supported findings. This is not evidence of safety.';
 }
 const comparisonLimit=2*1024*1024;
