@@ -81,6 +81,24 @@ class PipfileLockTests(unittest.TestCase):
         out=lookup_advisories(report, lambda *a,**k:self.fail('No version should be guessed'))
         self.assertEqual(out['queried_versions'],0)
         self.assertEqual(out['status'],'partial')
+    def test_scanner_oversized_and_partial_tree(self):
+        def make_fetch(truncated, oversized):
+            def fetch(req,timeout):
+                if '/git/blobs/' in req.full_url:
+                    self.fail('Unknown or oversized lockfile blob must not be fetched')
+                if '/git/trees/' in req.full_url:
+                    entries=[{'path':'Pipfile.lock','type':'blob','mode':'100644','sha':SHA,
+                              'size':1000001}] if oversized else []
+                    obj={'sha':'tree','truncated':truncated,'tree':entries}
+                else:
+                    obj={'full_name':'a/b','default_branch':'main'}
+                return io.BytesIO(json.dumps(obj).encode())
+            return fetch
+        for truncated,oversized in ((False,True),(True,False)):
+            with self.subTest(truncated=truncated,oversized=oversized):
+                out=scan('a/b',make_fetch(truncated,oversized),include_inventory=True,include_dependencies=True)
+                self.assertEqual(out['pipfile_lock']['status'],'unavailable')
+
     def test_scanner_root_blob(self):
         payload=blob(data({'requests':{'version':'==2.28.0'}}))
         def fetch(req,timeout):
