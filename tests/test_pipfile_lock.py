@@ -27,9 +27,18 @@ class PipfileLockTests(unittest.TestCase):
         self.assertEqual(out['entries'][0],{'name':'django','locked_version':'3.2.1','sections':['default','develop']})
         self.assertNotIn('private.example',json.dumps(out))
     def test_invalid_and_budget(self):
-        for value in ({},data({'ok':'bad'}),{'_meta':{'pipfile-spec':True}},data({f'pkg{i}':{'version':'==1.0'} for i in range(10001)})):
+        for value in ({},{'_meta':{'pipfile-spec':True}},dict(data(),default=[]),data({f'pkg{i}':{'version':'==1.0'} for i in range(10001)})):
             with self.subTest(kind=str(type(value))),self.assertRaises(ValueError):
                 summarize_pipfile_lock(blob(value),SHA)
+    def test_non_pypi_and_bad_entry_are_excluded(self):
+        out=summarize_pipfile_lock(blob(data({'ok':{'version':'==1.0','index':'pypi'},
+            'external':{'version':'==1.0','index':'private-index'},
+            'bad':'not-a-package'})),SHA)
+        self.assertEqual(out['status'],'partial')
+        self.assertEqual(out['excluded_records'],2)
+        self.assertEqual(out['entries'][0]['name'],'ok')
+        self.assertEqual(out['eligible_unique_versions'],1)
+
     def test_osv_pipfile_provenance_and_dedup(self):
         report={'python_dependencies':{'status':'ok','entries':[{'name':'django','declared_version':'3.2.1'}]},
                 'npm_dependencies':{'status':'not_found'},'pyproject_dependencies':{'status':'not_found'},
