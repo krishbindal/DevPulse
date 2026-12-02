@@ -32,6 +32,8 @@ def scan_local(directory, source_limit=200):
     observed=0
     js_files=[]
     js_observed=0
+    config_files=[]
+    config_observed=0
     for record in raw.split(b'\0'):
         if not record:
             continue
@@ -48,10 +50,18 @@ def scan_local(directory, source_limit=200):
             js_observed+=1
             if item['size']<=MAX_SOURCE_BYTES:
                 js_files.append(item)
+        else:
+            name=path.rsplit(b'/',1)[-1].lower()
+            if name==b'.env' or name.startswith(b'.env.') or name.endswith((b'.json',b'.yaml',b'.yml',b'.toml',b'.ini',b'.properties')):
+                config_observed+=1
+                if item['size']<=MAX_SOURCE_BYTES:
+                    config_files.append(item)
     files.sort(key=lambda item:item['path'])
     selected=files[:source_limit]
     js_selected=sorted(js_files,key=lambda item:item['path'])[:source_limit]
-    allowed={item['sha']:item['size'] for item in selected+js_selected}
+    config_selected=sorted(config_files,key=lambda item:item['path'])[:min(source_limit,50)]
+    secret_selected=selected+js_selected+config_selected
+    allowed={item['sha']:item['size'] for item in secret_selected}
     cache={}
     def blob(sha):
         if sha in cache:
@@ -70,8 +80,15 @@ def scan_local(directory, source_limit=200):
     inventory['javascript_sources']={'observed_count':js_observed,'eligible_count':len(js_files),'sample':js_selected}
     javascript=review_js(inventory,blob,source_limit=source_limit)
     python_review=review_sample(inventory,blob,source_limit=source_limit)
-    secrets={'status':'ok','scope':'Credential pattern candidates in selected committed Python files only; values omitted','observed_files':observed,'selected_files':len(selected),'analyzed_files':0,'failed_files':0,'findings':[],'observed_findings':0}
-    for item in selected:
+    secret_observed=observed+js_observed+config_observed
+    secret_eligible=len(files)+len(js_files)+len(config_files)
+    secrets={'status':'ok',
+             'scope':'Credential pattern candidates in selected committed Python, JavaScript/TypeScript and configuration files; no values or source excerpts; no Git history',
+             'observed_files':secret_observed,'eligible_files':secret_eligible,
+             'observed_by_type':{'python':observed,'javascript_typescript':js_observed,'configuration':config_observed},
+             'selected_files':len(secret_selected),'analyzed_files':0,
+             'failed_files':0,'findings':[],'observed_findings':0}
+    for item in secret_selected:
         sha=item['sha']
         try:
             result=inspect_secrets(decode_manifest(blob(sha),sha,max_bytes=MAX_SOURCE_BYTES))
@@ -83,11 +100,11 @@ def scan_local(directory, source_limit=200):
         remaining=MAX_FINDINGS-len(secrets['findings'])
         secrets['findings'].extend(dict(m,path=item['path'],blob_sha=sha) for m in result['findings'][:remaining])
     secrets['findings_truncated']=secrets['observed_findings']>MAX_FINDINGS
-    if secrets['failed_files'] or observed>len(selected) or secrets['findings_truncated']:
+    if secrets['failed_files'] or secret_observed>len(secret_selected) or secrets['findings_truncated']:
         secrets['status']='partial'
-    if selected and not secrets['analyzed_files']:
+    if secret_selected and not secrets['analyzed_files']:
         secrets['status']='unavailable'
-    elif not observed:
+    elif not secret_observed:
         secrets['status']='not_applicable'
     metrics={'status':'ok','scope':'Syntactic function complexity estimates; not a quality score','observed_files':observed,'selected_files':len(selected),'analyzed_files':0,'observed_functions':0,'functions':[]}
     for item in selected:
