@@ -13,8 +13,8 @@ function renderPython(py){
  $('python-entries').replaceChildren();
  $('python-source').textContent=py?.source?'Source: '+py.source:'';
  const usable=py?.status==='ok'||py?.status==='partial';
- $('python-status').textContent=usable?py.counts.exact_pins+' exact pin lines · '+py.counts.bare_names+' bare name lines · '+py.counts.unsupported_lines+' unsupported lines. Declarations only; not installed versions.'+(py.status==='partial'?' Partial analysis.':''):py?.status==='not_found'?'No regular root requirements.txt found in the complete tree.':py?.error||'Not analyzed';
- if(usable)for(const entry of py.entries){const li=document.createElement('li');li.textContent=entry.name+' · '+(entry.declared_version??'No declared version');$('python-entries').append(li)}
+ $('python-status').textContent=usable?py.counts.exact_pins+' exact pin lines · '+py.counts.bare_names+' bare name lines · '+(py.counts.version_ranges??0)+' range lines · '+py.counts.unsupported_lines+' unsupported lines. Declarations only; not installed versions.'+(py.status==='partial'?' Partial analysis.':''):py?.status==='not_found'?'No regular root requirements.txt found in the complete tree.':py?.error||'Not analyzed';
+ if(usable)for(const entry of py.entries){const li=document.createElement('li');li.textContent=entry.name+' · '+(entry.declared_spec??entry.declared_version??'No declared version')+(entry.environment_marker?' · '+entry.environment_marker:'');$('python-entries').append(li)}
 }
 function renderPyproject(project){
  $('pyproject-entries').replaceChildren();
