@@ -30,7 +30,10 @@ def summarize_pipfile_lock(blob, expected_sha):
                 excluded += 1
                 continue
             # Non-registry paths, URLs, VCS and editable entries are excluded.
-            if any(key in info for key in ('git','path','file','url','editable','ref','index')):
+            if any(key in info for key in ('git','path','file','url','editable','ref')):
+                excluded += 1
+                continue
+            if info.get('index','pypi') != 'pypi':
                 excluded += 1
                 continue
             spec = info.get('version')
