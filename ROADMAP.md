@@ -86,3 +86,6 @@ PR #30 merged after four successful workflows. Proposed PEP 621 root pyproject d
 
 - PR #47 merged after five successful workflows; printable reports integrated.
 - JavaScript source inventory adds bounded regular .js/.mjs/.cjs/.jsx candidates; no JavaScript parsing or security findings yet.
+
+- PR #48 merged after five successful workflows.
+- Dashboard exposes JavaScript inventory coverage explicitly without claiming code analysis; saved report comparison includes pyproject status.
