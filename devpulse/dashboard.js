@@ -99,3 +99,18 @@ $('compare-form').addEventListener('submit',async e=>{
 });
 
 $('print-report').addEventListener('click',()=>{if(lastReport)window.print()});
+
+$('offline-form').addEventListener('submit',async e=>{
+ e.preventDefault();$('offline-submit').disabled=true;$('offline-result').hidden=true;$('offline-findings').replaceChildren();
+ try{
+ const file=$('offline-file').files[0];
+ if(!file||file.size>comparisonLimit)throw new Error('Choose a JSON report no larger than 2 MiB.');
+ const report=JSON.parse(await file.text()), s=report?.static_python;
+ const count=v=>Number.isSafeInteger(v)&&v>=0;
+ if(report?.source!=='local committed Git snapshot'||typeof report.commit_sha!=='string'||!/^[a-f0-9]{40}$/.test(report.commit_sha)||!s||!['ok','partial','unavailable','not_applicable'].includes(s.status)||![s.observed_python_files,s.eligible_python_files,s.selected_files,s.analyzed_files,s.observed_findings].every(count)||s.analyzed_files>s.selected_files||s.selected_files>s.eligible_python_files||s.eligible_python_files>s.observed_python_files||s.selected_files>200||!Array.isArray(s.findings)||s.findings.length>100||s.findings.length>s.observed_findings||!s.findings.every(f=>f&&typeof f.path==='string'&&typeof f.rule==='string'&&typeof f.message==='string'&&count(f.line)&&f.line>0))throw new Error('Invalid or unsupported offline audit report.');
+ $('offline-commit').textContent='Imported commit: '+report.commit_sha;
+ $('offline-coverage').textContent=s.status+' · '+s.analyzed_files+'/'+s.observed_python_files+' Python files analyzed · '+s.observed_findings+' heuristic findings. Not a complete security audit.';
+ for(const f of s.findings){const li=document.createElement('li');li.textContent=f.path+':'+f.line+' · '+f.rule+' · '+f.message;$('offline-findings').append(li)}
+ $('offline-result').hidden=false;$('offline-status').textContent='Imported locally; evidence supplied by the file, not independently verified.';
+ }catch(err){$('offline-status').textContent=err instanceof SyntaxError?'Invalid JSON report.':err.message||'Import failed.'}finally{$('offline-submit').disabled=false}
+});
