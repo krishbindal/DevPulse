@@ -44,7 +44,7 @@ def scan_local(directory, source_limit=200):
             observed+=1
             if item['size']<=MAX_SOURCE_BYTES:
                 files.append(item)
-        elif path.endswith((b'.js',b'.mjs',b'.cjs',b'.jsx')):
+        elif path.endswith((b'.js',b'.mjs',b'.cjs',b'.jsx',b'.ts',b'.tsx',b'.mts',b'.cts')):
             js_observed+=1
             if item['size']<=MAX_SOURCE_BYTES:
                 js_files.append(item)
