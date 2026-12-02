@@ -150,6 +150,64 @@ $('compare-form').addEventListener('submit',async e=>{
  }catch(err){$('compare-status').textContent=err instanceof SyntaxError?'Invalid JSON report.':err.message||'Cannot read reports.'}finally{$('compare-submit').disabled=false}
 });
 
+// Compare only observed heuristic locations from complete, independently bounded local reports.
+const AUDIT_RULES={static_python:/^PY00[1-7]$/,secret_review:/^SEC00[1-5]$/,static_javascript:/^JS00[1-3]$/};
+const AUDIT_KEYS=Object.keys(AUDIT_RULES);
+function parseOfflineComparison(report){
+ const count=v=>Number.isSafeInteger(v)&&v>=0;
+ if(!report||report.source!=='local committed Git snapshot'||typeof report.commit_sha!=='string'||!/^[a-f0-9]{40}$/.test(report.commit_sha))throw new Error('Expected a local committed Git audit.');
+ const sections={};
+ for(const key of AUDIT_KEYS){
+  const raw=report[key];
+  if(raw===undefined){sections[key]={status:'not_analyzed',complete:false,locations:new Map(),coverage:'Unknown'};continue}
+  if(!raw||!['ok','partial','unavailable','not_applicable'].includes(raw.status)||!Array.isArray(raw.findings)||raw.findings.length>100||!count(raw.observed_findings)||raw.findings.length>raw.observed_findings||!count(raw.selected_files)||!count(raw.analyzed_files)||raw.analyzed_files>raw.selected_files||raw.selected_files>(key==='secret_review'?450:200))throw new Error('Invalid offline comparison section: '+key);
+  const observed=key==='static_python'?raw.observed_python_files:raw.observed_files;
+  if(!count(observed)||raw.selected_files>observed)throw new Error('Invalid offline coverage: '+key);
+  const locations=new Map();
+  for(const f of raw.findings){
+   if(!f||typeof f.rule!=='string'||!AUDIT_RULES[key].test(f.rule)||typeof f.path!=='string'||f.path.length>2048||!count(f.line)||f.line===0)throw new Error('Invalid finding location: '+key);
+   locations.set(JSON.stringify([f.rule,f.path,f.line]),{rule:f.rule,path:f.path,line:f.line});
+  }
+  sections[key]={status:raw.status,coverage:raw.analyzed_files+'/'+observed,locations,
+   complete:raw.status==='ok'&&raw.analyzed_files===raw.selected_files&&raw.selected_files===observed&&raw.findings.length===raw.observed_findings&&raw.findings_truncated!==true};
+ }
+ return {commit:report.commit_sha,sections};
+}
+function renderOfflineComparison(left,right){
+ $('audit-compare-rows').replaceChildren();$('audit-compare-changes').replaceChildren();
+ const same=left.commit===right.commit;
+ const labels={static_python:'Python rules',secret_review:'Credential patterns',static_javascript:'JavaScript-family rules'};
+ let comparable=0;
+ for(const key of AUDIT_KEYS){
+  const a=left.sections[key],b=right.sections[key],ok=!same&&a.complete&&b.complete;
+  const added=ok?[...b.locations].filter(([id])=>!a.locations.has(id)).map(([,f])=>f):[];
+  const removed=ok?[...a.locations].filter(([id])=>!b.locations.has(id)).map(([,f])=>f):[];
+  if(ok)comparable++;
+  const tr=document.createElement('tr');
+  for(const [i,value] of [labels[key],a.status+' · '+a.coverage,b.status+' · '+b.coverage,ok?added.length:'Not comparable',ok?removed.length:'Not comparable'].entries()){
+   const td=document.createElement(i?'td':'th');if(!i)td.scope='row';td.textContent=value;tr.append(td);
+  }
+  $('audit-compare-rows').append(tr);
+  for(const [kind,items] of [['Newly reported',added],['No longer reported',removed]]){
+   items.sort((x,y)=>x.path.localeCompare(y.path)||x.line-y.line||x.rule.localeCompare(y.rule));
+   for(const f of items.slice(0,30)){const li=document.createElement('li');li.textContent=labels[key]+' · '+kind+' · '+f.path+':'+f.line+' · '+f.rule;$('audit-compare-changes').append(li)}
+   if(items.length>30){const li=document.createElement('li');li.textContent=labels[key]+' · '+(items.length-30)+' more '+kind.toLowerCase()+' locations omitted.';$('audit-compare-changes').append(li)}
+  }
+ }
+ $('audit-compare-commits').textContent='Earlier commit '+left.commit+' · Later commit '+right.commit+'. User-provided evidence is not independently verified.';
+ $('audit-compare-result').hidden=false;
+ $('audit-compare-status').textContent=same?'Both reports refer to the same commit; no change inference is possible.':comparable?'Compared '+comparable+' fully covered sections. Other sections may be unavailable or partial. Locations can move when lines change; disappearance does not prove remediation.':'No fully comparable sections. Re-scan both commits with complete coverage to compare.';
+}
+$('audit-compare-form').addEventListener('submit',async e=>{
+ e.preventDefault();$('audit-compare-submit').disabled=true;$('audit-compare-result').hidden=true;$('audit-compare-rows').replaceChildren();$('audit-compare-changes').replaceChildren();
+ try{
+  const files=[$('audit-compare-left').files[0],$('audit-compare-right').files[0]];
+  if(files.some(file=>!file||file.size>comparisonLimit))throw new Error('Choose two JSON files no larger than 2 MiB each.');
+  const [left,right]=await Promise.all(files.map(file=>file.text().then(JSON.parse).then(parseOfflineComparison)));
+  renderOfflineComparison(left,right);
+ }catch(err){$('audit-compare-status').textContent=err instanceof SyntaxError?'Invalid JSON audit.':err.message||'Cannot compare audits.'}finally{$('audit-compare-submit').disabled=false}
+});
+
 $('print-report').addEventListener('click',()=>{if(lastReport)window.print()});
 
 $('offline-form').addEventListener('submit',async e=>{
