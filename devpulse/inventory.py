@@ -25,6 +25,7 @@ def summarize_tree(data, *, source_limit=MAX_FILES):
     root_requirements = None
     root_lock = None
     root_pyproject = None
+    root_pipfile_lock = None
     javascript_count = 0
     javascript_candidates = []
     python_count = 0
@@ -66,6 +67,8 @@ def summarize_tree(data, *, source_limit=MAX_FILES):
             sha,size=entry.get('sha'),entry.get('size')
             if isinstance(sha,str) and SHA.fullmatch(sha) and type(size) is int and 0<=size<=MAX_SOURCE_BYTES:
                 python_candidates.append({'path':path,'sha':sha,'size':size})
+        if path == 'Pipfile.lock':
+            root_pipfile_lock = {'sha':entry.get('sha'),'size':entry.get('size')}
         if path == 'pyproject.toml':
             root_pyproject = {'sha':entry.get('sha'),'size':entry.get('size')}
         if path == 'package-lock.json':
@@ -89,6 +92,7 @@ def summarize_tree(data, *, source_limit=MAX_FILES):
             'tree_sha':data['sha'],'truncated':data['truncated'],
             'root_package_json':root_package,'root_requirements_txt':root_requirements,
             'root_package_lock_json':root_lock, 'root_pyproject_toml':root_pyproject,
+            'root_pipfile_lock':root_pipfile_lock,
             'javascript_sources':{'observed_count':javascript_count,'eligible_count':len(javascript_candidates),
                                   'sample':sorted(javascript_candidates,key=lambda item:item['path'])[:source_limit]},
             'python_sources':{'observed_count':python_count,'eligible_count':len(python_candidates),
