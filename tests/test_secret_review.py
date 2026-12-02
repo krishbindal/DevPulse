@@ -26,6 +26,7 @@ class SecretReviewTests(unittest.TestCase):
                 self.assertEqual(result['observed_findings'],1)
                 self.assertEqual(result['findings'][0]['rule'],'SEC005')
                 self.assertNotIn(secret,json.dumps(result))
+        self.assertEqual(inspect_secrets('{"api_key":"'+secret+'", "password":"'+secret+'"}')['observed_findings'],2)
         self.assertEqual(inspect_secrets('API_KEY=YOUR_EXAMPLE_TOKEN')['observed_findings'],0)
         self.assertEqual(inspect_secrets('password=aaaaaaaabbbbbbbb')['observed_findings'],0)
 
