@@ -53,6 +53,13 @@ class PipfileLockTests(unittest.TestCase):
         self.assertEqual(out['eligible_unique_versions'],0)
         self.assertEqual(out['excluded_records'],1)
 
+    def test_malformed_index_does_not_crash(self):
+        payload=data({'pkg':{'version':'==1.0','index':['pypi']}})
+        out=summarize_pipfile_lock(blob(payload),SHA)
+        self.assertEqual(out['excluded_records'],1)
+        self.assertEqual(out['eligible_unique_versions'],0)
+        self.assertEqual(out['status'],'partial')
+
     def test_osv_pipfile_provenance_and_dedup(self):
         report={'python_dependencies':{'status':'ok','entries':[{'name':'django','declared_version':'3.2.1'}]},
                 'npm_dependencies':{'status':'not_found'},'pyproject_dependencies':{'status':'not_found'},
