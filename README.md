@@ -110,3 +110,7 @@ After scanning, select **Print / Save PDF** and choose your browser's PDF destin
 
 ### Optional authenticated public scans
 Set `DEVPULSE_GITHUB_TOKEN` in the server process environment using a least-privilege token for public repository reads. Restart the loopback server. Never paste the token into the dashboard, repository, or report. Redirects are refused; private/internal repositories are rejected. GitHub quotas still apply. Unset the variable to return to anonymous scans.
+
+### Local committed Python audit
+
+Run `python -m devpulse.local_scan PATH --limit 200` from DevPulse with Git installed. Use a trusted local checkout and Git installation. Redirect stdout to a JSON file if desired. Only committed HEAD Python blobs are reviewed; no untracked or working-tree changes, dependency checks, or dashboard integration. Missing blobs in partial clones may fail. This is a bounded heuristic review, not a full security audit.
