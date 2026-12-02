@@ -168,6 +168,45 @@ class BrowserTests(unittest.TestCase):
         expect(self.page.locator('#offline-triage-steps li')).to_have_count(0)
         self.assertEqual(self.errors,[])
 
+    def test_offline_snapshot_comparison_requires_complete_evidence(self):
+        self.page.set_viewport_size({'width':375,'height':812})
+        requests=[]
+        self.page.on('request',lambda request:requests.append(request.url))
+        def audit(commit,path,status='ok',selected=1):
+            py={'status':status,'observed_python_files':1,'selected_files':selected,
+                'analyzed_files':selected,'observed_findings':1 if path else 0,
+                'findings':[{'rule':'PY004','path':path,'line':12}] if path else []}
+            return {'source':'local committed Git snapshot','commit_sha':commit,
+                    'static_python':py}
+        def upload(selector,value):
+            self.page.locator(selector).set_input_files({
+                'name':'audit.json','mimeType':'application/json',
+                'buffer':json.dumps(value).encode()})
+        upload('#audit-compare-left',audit('a'*40,'a.py'))
+        upload('#audit-compare-right',audit('b'*40,'b.py'))
+        self.page.locator('#audit-compare-submit').click()
+        expect(self.page.locator('#audit-compare-result')).to_be_visible()
+        expect(self.page.locator('#audit-compare-rows tr').first).to_contain_text('Python rules')
+        expect(self.page.locator('#audit-compare-rows tr').first).to_contain_text('1')
+        expect(self.page.locator('#audit-compare-changes')).to_contain_text('Newly reported')
+        expect(self.page.locator('#audit-compare-changes')).to_contain_text('No longer reported')
+        expect(self.page.locator('#audit-compare-status')).to_contain_text('1 fully covered')
+        self.assertEqual(requests,[])
+        self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= window.innerWidth'))
+        upload('#audit-compare-right',audit('a'*40,'b.py'))
+        self.page.locator('#audit-compare-submit').click()
+        expect(self.page.locator('#audit-compare-status')).to_contain_text('same commit')
+        self.assertEqual(self.page.locator('#audit-compare-changes li').count(),0)
+        upload('#audit-compare-right',audit('b'*40,None,'partial',0))
+        self.page.locator('#audit-compare-submit').click()
+        expect(self.page.locator('#audit-compare-status')).to_contain_text('No fully comparable sections')
+        self.assertEqual(self.page.locator('#audit-compare-changes li').count(),0)
+        upload('#audit-compare-right',{'source':'local committed Git snapshot','commit_sha':'bad'})
+        self.page.locator('#audit-compare-submit').click()
+        expect(self.page.locator('#audit-compare-result')).to_be_hidden()
+        expect(self.page.locator('#audit-compare-status')).to_contain_text('Expected a local committed Git audit')
+        self.assertEqual(self.errors,[])
+
     def test_local_comparison_and_invalid_retry(self):
         self.page.set_viewport_size({'width':375,'height':812})
         requests=[]
