@@ -75,20 +75,37 @@ def lookup_advisories(report, fetch=urlopen):
                      'entries_truncated':bool(lock.get('entries_truncated'))}
     lock_limited = (lock_status not in ('ok','not_found') or lock_coverage['excluded_records']
                     or lock_coverage['entries_truncated'] or lock_ineligible)
+    pip = report.get('pipfile_lock', {})
+    pip_status = pip.get('status','not_analyzed')
+    pip_entries = pip.get('entries') or []
+    pip_ineligible = 0
+    for item in pip_entries:
+        version = item.get('locked_version')
+        if pip_status in ('ok','partial') and isinstance(version,str) and PY_VERSION.fullmatch(version):
+            add('PyPI',item['name'],version,'pipfile_lock')
+        else:
+            pip_ineligible += 1
+    pip_coverage = {'status':pip_status,'observed_unique_pairs':len(pip_entries),
+                    'excluded_records':pip.get('excluded_records',0),
+                    'ineligible_pairs':pip_ineligible,
+                    'entries_truncated':bool(pip.get('entries_truncated'))}
+    pip_limited = (pip_status not in ('ok','not_found')
+                   or pip_coverage['excluded_records'] or pip_coverage['entries_truncated']
+                   or pip_ineligible)
     coverage_limited = any(
         item['manifest_status'] not in ('ok','not_found')
         or item['entries_truncated'] or item['ineligible_observed_declarations']
         or item['unsupported_lines']
         for item in coverage.values()
-    ) or bool(lock_limited) or bool(project_limited)
+    ) or bool(lock_limited) or bool(project_limited) or bool(pip_limited)
     # When capped, favor lockfile evidence, then exact declarations; output is deterministic.
-    selected = sorted(candidates,key=lambda key:('lockfile' not in origins[key],key))[:MAX_QUERIES]
-    result = {'source':ENDPOINT,'scope':'supported exact root declarations and npm lockfile assertions only; not installed dependencies',
+    selected = sorted(candidates,key=lambda key:(not bool(origins[key].intersection({'lockfile','pipfile_lock'})),key))[:MAX_QUERIES]
+    result = {'source':ENDPOINT,'scope':'supported exact declarations and npm/Pipfile lockfile assertions only; not installed dependencies',
               'eligible_unique_versions':len(candidates),'queried_versions':0,
               'entries':[],'candidate_limit_reached':len(candidates)>MAX_QUERIES,
-              'coverage':coverage,'pyproject_coverage':project_coverage,'lockfile_coverage':lock_coverage,'coverage_limited':coverage_limited}
+              'coverage':coverage,'pyproject_coverage':project_coverage,'lockfile_coverage':lock_coverage,'pipfile_coverage':pip_coverage,'coverage_limited':coverage_limited}
     if not selected:
-        if all(item['manifest_status'] in ('unavailable','not_analyzed') for item in coverage.values()) and lock_status in ('unavailable','not_analyzed') and project_status in ('unavailable','not_analyzed'):
+        if all(item['manifest_status'] in ('unavailable','not_analyzed') for item in coverage.values()) and lock_status in ('unavailable','not_analyzed') and project_status in ('unavailable','not_analyzed') and pip_status in ('unavailable','not_analyzed'):
             result.update(status='unavailable',error='No dependency manifest evidence available to query.')
         else:
             result['status']='partial' if coverage_limited else 'not_applicable'
