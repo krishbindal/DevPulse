@@ -43,6 +43,11 @@ class LocalScanTests(unittest.TestCase):
             self.assertEqual({f['path'] for f in secrets['findings']},{'credential.py','app.js','app.ts','settings.json','settings.yaml','settings.toml','.env.local'})
             self.assertNotIn(token,json.dumps(report))
             self.assertNotIn(assignment,json.dumps(report))
+            next_steps=report['offline_triage']
+            self.assertIn(next_steps['status'],('ok','partial'))
+            self.assertTrue(any(step['rule']=='SEC002' for step in next_steps['entries']))
+            self.assertTrue(any(step['rule']=='PY001' for step in next_steps['entries']))
+            self.assertTrue(all('source' not in step for step in next_steps['entries']))
             small=scan_local(root,1)['secret_review']
             self.assertEqual(small['selected_files'],3)
             self.assertEqual(small['status'],'partial')

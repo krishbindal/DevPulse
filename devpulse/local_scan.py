@@ -11,6 +11,7 @@ from .static_python import review_sample, MAX_SOURCE_BYTES, MAX_FINDINGS
 from .secret_review import inspect_secrets
 from .complexity import inspect_complexity
 from .static_javascript import review_sample as review_js
+from .offline_triage import summarize_offline_triage
 from .dependencies import decode_manifest
 
 def scan_local(directory, source_limit=200):
@@ -123,7 +124,10 @@ def scan_local(directory, source_limit=200):
         metrics['status']='partial' if metrics['analyzed_files'] else 'unavailable'
     elif not observed:
         metrics['status']='not_applicable'
-    return {'source':'local committed Git snapshot','commit_sha':commit,'static_python':python_review,'secret_review':secrets,'complexity':metrics,'static_javascript':javascript}
+    triage=summarize_offline_triage(python_review,secrets,metrics,javascript)
+    return {'source':'local committed Git snapshot','commit_sha':commit,
+            'static_python':python_review,'secret_review':secrets,'complexity':metrics,
+            'static_javascript':javascript,'offline_triage':triage}
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
