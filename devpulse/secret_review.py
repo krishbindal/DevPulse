@@ -11,10 +11,10 @@ RULES={
 # Conservative assignment candidates for JSON, dotenv, YAML, TOML and source files.
 # The matched value is used only to reject obvious placeholders and is never emitted.
 ASSIGNMENT = re.compile(
-    r"""(?i)(?:^|[\\s,{])(?:const\\s+|let\\s+|var\\s+)?["']?
-    (?:[A-Za-z_][\\w-]*?)?
+    r"""(?i)(?:^|[\s,{])(?:const\s+|let\s+|var\s+)?["']?
+    (?:[A-Za-z_][\w-]*?)?
     (?:api_key|apikey|client_secret|clientsecret|secret|token|password|passwd|access_key|accesskey)
-    ["']?\\s*[:=]\\s*(["']?)([A-Za-z0-9_./+=-]{16,})\\1(?=\\s*[,;#]?\\s*$)""",
+    ["']?\s*[:=]\s*(["']?)([A-Za-z0-9_./+=-]{16,})\1(?=\s*[,;#]?\s*$)""",
     re.VERBOSE,
 )
 PLACEHOLDERS = ('example', 'sample', 'dummy', 'changeme', 'your_', 'replace', 'placeholder', 'test_', 'fake_')
