@@ -145,6 +145,9 @@ class Handler(BaseHTTPRequestHandler):
                     options['include_static']=True
                 if budget!=5:
                     options['source_limit']=budget
+                github_fetch=getattr(self.server,'github_fetch',None)
+                if github_fetch is not None:
+                    options['fetch']=github_fetch
                 report=scan(value,include_languages=True,include_inventory=True,include_ci=True,include_dependencies=True,**options)
                 if ai:
                     provider=self.server.ai_provider
@@ -185,7 +188,15 @@ def parse_args(argv=None):
     return args
 
 def main():
+    from .github_auth import authenticated_fetch
     args=parse_args()
+    token = os.environ.get('DEVPULSE_GITHUB_TOKEN')
+    try:
+        github_fetch = authenticated_fetch(token) if token is not None else None
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from None
+    if github_fetch is not None and args.host != '127.0.0.1':
+        raise SystemExit('GitHub authentication requires loopback.')
     password = os.environ.get('DEVPULSE_ACCESS_PASSWORD')
     if password is not None and (len(password) < 24 or len(password) > 256 or not password.isascii() or not password.isprintable()):
         raise SystemExit('DEVPULSE_ACCESS_PASSWORD must contain 24–256 printable ASCII characters.')
@@ -193,6 +204,7 @@ def main():
         print('Warning: local prototype; do not expose this listener publicly.',flush=True)
     with DevPulseServer((args.host,args.port),Handler) as server:
         server.access_password = password
+        server.github_fetch = github_fetch
         if args.ollama_model is not None:
             server.ai_provider=ollama_provider(args.ollama_model,port=args.ollama_port)
         print(f'DevPulse: http://{args.host}:{args.port}',flush=True)

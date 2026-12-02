@@ -107,3 +107,6 @@ Set `DEVPULSE_ACCESS_PASSWORD` in the server environment to a randomly generated
 ### Printable audit reports
 
 After scanning, select **Print / Save PDF** and choose your browser's PDF destination. The print layout retains evidence and provenance while hiding interactive controls. JSON export remains available.
+
+### Optional authenticated public scans
+Set `DEVPULSE_GITHUB_TOKEN` in the server process environment using a least-privilege token for public repository reads. Restart the loopback server. Never paste the token into the dashboard, repository, or report. Redirects are refused; private/internal repositories are rejected. GitHub quotas still apply. Unset the variable to return to anonymous scans.
