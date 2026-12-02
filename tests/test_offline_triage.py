@@ -35,6 +35,16 @@ class OfflineTriageTests(unittest.TestCase):
         self.assertEqual(empty['entries'],[])
         self.assertEqual(empty['status'],'ok')
 
+    def test_complexity_display_limit_is_explicit(self):
+        metrics={'status':'ok','functions':[
+            {'path':f'core/mod{i}.py','line':i+1,'complexity_estimate':40-i}
+            for i in range(8)]}
+        result=summarize_offline_triage(section(),section(),metrics,section())
+        self.assertEqual(len(result['entries']),5)
+        self.assertEqual(result['omitted_complexity_locations'],3)
+        self.assertTrue(result['entries_truncated'])
+        self.assertEqual(result['status'],'partial')
+
     def test_unavailable_never_means_clean(self):
         report=summarize_offline_triage({'status':'unavailable'}, {'status':'not_applicable'},
                                         {'status':'unavailable'}, {'status':'not_applicable'})
