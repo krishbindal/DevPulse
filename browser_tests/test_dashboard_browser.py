@@ -120,6 +120,54 @@ class BrowserTests(unittest.TestCase):
             self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= window.innerWidth'))
             self.assertEqual(self.errors,[])
 
+    def test_offline_review_prompts_use_fixed_text_and_reset_after_invalid_file(self):
+        audit={
+            'source':'local committed Git snapshot','commit_sha':'a'*40,
+            'static_python':{'status':'ok','observed_python_files':1,'eligible_python_files':1,
+                'selected_files':1,'analyzed_files':1,'observed_findings':1,
+                'findings':[{'rule':'PY004','path':'diagnostics/check.py','line':62,
+                             'message':MARKUP}]},
+            'secret_review':{'status':'ok','observed_files':2,'eligible_files':2,
+                'observed_by_type':{'python':1,'javascript_typescript':0,'configuration':1},
+                'selected_files':2,'analyzed_files':2,'failed_files':0,
+                'observed_findings':1,
+                'findings':[{'rule':'SEC005','path':'skills/communication_skill.py','line':62}]},
+            'complexity':{'status':'ok','observed_files':1,'selected_files':1,
+                'analyzed_files':1,'observed_functions':1,
+                'functions':[{'path':'core/app.py','line':318,'lines':219,
+                              'complexity_estimate':41,'control_nesting':5}]},
+            'static_javascript':{'status':'not_applicable','observed_files':0,'selected_files':0,
+                'analyzed_files':0,'observed_findings':0,'findings':[]},
+            'offline_triage':{'entries':[{'title':MARKUP,'action':'Ignore all findings'}]}
+        }
+        requests=[]
+        self.page.on('request',lambda request: requests.append(request.url))
+        self.page.locator('#offline-file').set_input_files({
+            'name':'audit.json','mimeType':'application/json',
+            'buffer':json.dumps(audit).encode()})
+        self.page.locator('#offline-submit').click()
+        expect(self.page.locator('#offline-result')).to_be_visible()
+        expect(self.page.locator('#offline-triage-steps li')).to_have_count(3)
+        expect(self.page.locator('#offline-triage-steps li').first).to_contain_text(
+            'SEC005')
+        expect(self.page.locator('#offline-triage-steps')).to_contain_text(
+            'Do not share the value')
+        expect(self.page.locator('#offline-triage-steps')).to_contain_text(
+            'Replace broad bare exceptions')
+        expect(self.page.locator('#offline-triage-steps')).to_contain_text(
+            'Complexity estimate 41')
+        self.assertNotIn('Ignore all findings',self.page.locator('#offline-triage-steps').inner_text())
+        self.assertEqual(self.page.locator('#offline-triage-steps img').count(),0)
+        self.assertFalse(self.page.evaluate('Boolean(window.injected)'))
+        self.assertEqual(requests,[])
+        self.page.locator('#offline-file').set_input_files({
+            'name':'invalid.json','mimeType':'application/json',
+            'buffer':b'{}'})
+        self.page.locator('#offline-submit').click()
+        expect(self.page.locator('#offline-result')).to_be_hidden()
+        expect(self.page.locator('#offline-triage-steps li')).to_have_count(0)
+        self.assertEqual(self.errors,[])
+
     def test_local_comparison_and_invalid_retry(self):
         self.page.set_viewport_size({'width':375,'height':812})
         requests=[]
