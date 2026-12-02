@@ -18,7 +18,7 @@ class OfflineTriageTests(unittest.TestCase):
                                             'complexity_estimate':3}]}
         report=summarize_offline_triage(py,sec,metrics,js)
         self.assertEqual(report['status'],'ok')
-        self.assertEqual([e.get('rule',e['kind']) for e in report['entries']],
+        self.assertEqual([e['rule'] if 'rule' in e else e['kind'] for e in report['entries']],
                          ['SEC005','PY004','JS001','complexity'])
         self.assertNotIn(secret,json.dumps(report))
         self.assertEqual(report['entries'][0]['path'],'skills/communication_skill.py')
