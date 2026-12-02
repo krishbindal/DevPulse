@@ -84,6 +84,53 @@ function renderInventory(inv){
 $('download').addEventListener('click',()=>{if(!lastReport)return;const u=URL.createObjectURL(new Blob([JSON.stringify(lastReport,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='devpulse-report.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)});
 const fields=[['Stars','stargazers_count'],['Forks','forks_count'],['Open issues & PRs','open_issues_count'],['Primary language','language'],['Default branch','default_branch'],['Last push','pushed_at'],['Code quality','code_quality'],['Security findings','security_findings'],['Test coverage','test_coverage'],['Overall CI health','ci_status']];$('form').addEventListener('submit',async e=>{e.preventDefault();$('submit').disabled=true;$('results').hidden=true;lastReport=null;$('status').textContent='Fetching public GitHub metadata…';try{const r=await fetch('/api/scan?repo='+encodeURIComponent($('repo').value)+($('advisories-opt').checked?'&advisories=1':'')+($('static-opt').checked?'&static=1&mode='+encodeURIComponent($('scan-mode').value):'')+($('ai-opt').checked?'&ai=1':''));const data=await r.json();if(!r.ok)throw new Error(data.error||'Scan failed');$('name').textContent=data.full_name;$('description').textContent=data.description||'No description provided.';$('metrics').replaceChildren();for(const [label,key] of fields){const tile=document.createElement('div');tile.className='tile';const dt=document.createElement('dt');dt.textContent=label;const dd=document.createElement('dd');dd.textContent=data[key]??(fields.slice(6).some(x=>x[1]===key)?'Not analyzed':'Unavailable');tile.append(dt,dd);$('metrics').append(tile)}const lang=data.languages;$('languages').replaceChildren();if(lang?.status==='ok'&&lang.entries.length){for(const entry of lang.entries){const li=document.createElement('li');const label=document.createElement('span');label.textContent=entry.name+' · '+entry.percent+'% ('+entry.bytes.toLocaleString()+' bytes)';const meter=document.createElement('meter');meter.min=0;meter.max=100;meter.value=entry.percent;meter.setAttribute('aria-label',entry.name+' share of reported language bytes');li.append(label,meter);$('languages').append(li)}}else{const li=document.createElement('li');li.textContent=lang?.status==='ok'?'No languages reported':lang?.error||'Not analyzed';$('languages').append(li)}$('language-source').textContent=lang?.source?'Source: '+lang.source:'';$('provenance').textContent='Source: '+data.source+' · Scanned at '+data.scanned_at;renderInventory(data.inventory);renderCI(data.ci);renderNpm(data.npm_dependencies);renderPython(data.python_dependencies);renderPyproject(data.pyproject_dependencies);renderPipfile(data.pipfile_lock);renderAdvisories(data.advisories);renderLock(data.npm_lockfile);renderStatic(data.static_python);renderPractices(data.practices);const explanation=data.explanations;$('ai-status').textContent=explanation?.mode==='validated_selection'?'Local AI ordering validated; not a severity score.':explanation?'Deterministic ordering (local AI unavailable, disabled or invalid).':'';renderRecommendations(explanation&&data.recommendations?{...data.recommendations,entries:explanation.entries,scope:explanation.mode==='validated_selection'?'Locally authored recommendations ordered by validated local AI; not a severity score.':data.recommendations.scope}:data.recommendations);lastReport=data;$('results').hidden=false;$('name').focus();$('status').textContent=(r.headers.get('X-DevPulse-Cache')==='HIT'?'Cached report (original scan time shown). ':'Fresh scan. ')+'See each analysis section for availability.'}catch(err){$('status').textContent=err.message||'Request failed.'}finally{$('submit').disabled=false}});
 
+// Authored instructions only. Imported report text is never treated as advice.
+const OFFLINE_REVIEW = Object.freeze({
+ SEC001:'Inspect privately. If a real private key is exposed, revoke or rotate it and address any exposed history.',
+ SEC002:'Verify privately. If this is a real GitHub token, revoke or rotate it and review access history.',
+ SEC003:'Verify privately. If this is a real fine-grained GitHub token, revoke or rotate it and review repository access.',
+ SEC004:'An AWS access-key ID alone is not a secret. Check whether related credentials were exposed before taking action.',
+ SEC005:'Inspect the assignment privately to distinguish a placeholder or ordinary value from a real secret. Do not share the value.',
+ PY001:'Determine whether eval or exec uses untrusted input; prefer constrained parsing or explicit dispatch.',
+ PY002:'Review shell=True and argument construction; prefer non-shell subprocess argument arrays where possible.',
+ PY003:'Ensure pickle data is trusted; use a non-executable format for untrusted data.',
+ PY004:'Replace broad bare exceptions with expected exception types and observable failure handling.',
+ PY005:'Review why TLS certificate verification is disabled and restore it for production connections.',
+ PY006:'Check os.system arguments and trust boundaries; prefer explicit subprocess arguments.',
+ PY007:'Prefer secure tempfile functions rather than mktemp to avoid path races.',
+ JS001:'Confirm this debugger statement is intentional in the target build.',
+ JS002:'Check whether eval can receive untrusted input and whether it can be replaced.',
+ JS003:'Restore Node TLS certificate verification for production use.'
+});
+function renderOfflineSteps(reviews,complexity){
+ const container=$('offline-triage-steps');
+ container.replaceChildren();
+ const unique=new Map();
+ for(const f of reviews){
+  if(!Object.hasOwn(OFFLINE_REVIEW,f.rule))continue;
+  const key=JSON.stringify([f.rule,f.path,f.line]);
+  if(!unique.has(key))unique.set(key,f);
+ }
+ const ranked=[...unique.values()].sort((a,b)=>(a.rule.startsWith('SEC')?0:a.rule.startsWith('PY')?1:2)-(b.rule.startsWith('SEC')?0:b.rule.startsWith('PY')?1:2)||a.path.localeCompare(b.path)||a.line-b.line||a.rule.localeCompare(b.rule));
+ const prompts=ranked.slice(0,20);
+ if(prompts.length<20&&complexity?.status!=='unavailable'){
+  let added=0;
+  for(const f of (complexity?.functions||[])){
+   if(f.complexity_estimate<20||added>=5||prompts.length>=20)break;
+   prompts.push({...f,rule:'COMPLEXITY'});
+   added++;
+  }
+ }
+ for(const f of prompts){
+  const li=document.createElement('li');
+  li.textContent=f.path+':'+f.line+' · '+(f.rule==='COMPLEXITY'?'Complexity estimate '+f.complexity_estimate+' — Consider smaller functions and focused tests; not a quality or security score.':f.rule+' — '+OFFLINE_REVIEW[f.rule]);
+  container.append(li);
+ }
+ const omitted=Math.max(0,ranked.length-prompts.filter(f=>f.rule!=='COMPLEXITY').length);
+ $('offline-triage-status').textContent=prompts.length
+  ?'Fixed review prompts from local evidence; '+prompts.length+' displayed'+(omitted?' · '+omitted+' additional pattern locations omitted.':'')+' Check findings privately; no exploitability or security rating is inferred.'
+  :'No prompts generated from the supported findings. This is not evidence of safety.';
+}
 const comparisonLimit=2*1024*1024;
 async function readComparisonFile(file){
  if(!file||file.size>comparisonLimit)throw new Error('Choose a JSON report no larger than 2 MiB.');
@@ -109,16 +156,18 @@ $('compare-form').addEventListener('submit',async e=>{
 $('print-report').addEventListener('click',()=>{if(lastReport)window.print()});
 
 $('offline-form').addEventListener('submit',async e=>{
- e.preventDefault();$('offline-submit').disabled=true;$('offline-result').hidden=true;$('offline-findings').replaceChildren();
+ e.preventDefault();$('offline-submit').disabled=true;$('offline-result').hidden=true;$('offline-findings').replaceChildren();$('offline-triage-steps').replaceChildren();$('offline-triage-status').textContent='';
  try{
  const file=$('offline-file').files[0];
  if(!file||file.size>comparisonLimit)throw new Error('Choose a JSON report no larger than 2 MiB.');
  const report=JSON.parse(await file.text()), s=report?.static_python;
  const count=v=>Number.isSafeInteger(v)&&v>=0;
+ const reviewLocations=[];
  if(report?.source!=='local committed Git snapshot'||typeof report.commit_sha!=='string'||!/^[a-f0-9]{40}$/.test(report.commit_sha)||!s||!['ok','partial','unavailable','not_applicable'].includes(s.status)||![s.observed_python_files,s.eligible_python_files,s.selected_files,s.analyzed_files,s.observed_findings].every(count)||s.analyzed_files>s.selected_files||s.selected_files>s.eligible_python_files||s.eligible_python_files>s.observed_python_files||s.selected_files>200||!Array.isArray(s.findings)||s.findings.length>100||s.findings.length>s.observed_findings||!s.findings.every(f=>f&&typeof f.path==='string'&&typeof f.rule==='string'&&typeof f.message==='string'&&count(f.line)&&f.line>0))throw new Error('Invalid or unsupported offline audit report.');
  $('offline-commit').textContent='Imported commit: '+report.commit_sha;
  $('offline-coverage').textContent=s.status+' · '+s.analyzed_files+'/'+s.observed_python_files+' Python files analyzed · '+s.observed_findings+' heuristic findings. Not a complete security audit.';
  for(const f of s.findings){const li=document.createElement('li');li.textContent=f.path+':'+f.line+' · '+f.rule+' · '+f.message;$('offline-findings').append(li)}
+ reviewLocations.push(...s.findings);
  const sec=report.secret_review;
  if(sec!==undefined){
  if(!sec||!['ok','partial','unavailable','not_applicable'].includes(sec.status)||![sec.observed_files,sec.selected_files,sec.analyzed_files,sec.observed_findings].every(count)||sec.analyzed_files>sec.selected_files||sec.selected_files>sec.observed_files||sec.selected_files>450||(sec.eligible_files!==undefined&&(!count(sec.eligible_files)||sec.selected_files>sec.eligible_files||sec.eligible_files>sec.observed_files))||(sec.failed_files!==undefined&&(!count(sec.failed_files)||sec.analyzed_files+sec.failed_files!==sec.selected_files))||!Array.isArray(sec.findings)||sec.findings.length>100||sec.findings.length>sec.observed_findings||!sec.findings.every(f=>f&&typeof f.path==='string'&&['SEC001','SEC002','SEC003','SEC004','SEC005'].includes(f.rule)&&count(f.line)&&f.line>0))throw new Error('Invalid credential review section.');
@@ -127,6 +176,7 @@ $('offline-form').addEventListener('submit',async e=>{
  const labels={SEC001:'Private key marker',SEC002:'GitHub token candidate',SEC003:'GitHub fine-grained token candidate',SEC004:'AWS access key ID candidate',SEC005:'Credential-like assignment candidate'};
  const heading=document.createElement('li');heading.textContent='Credential review: '+sec.status+' · '+sec.analyzed_files+'/'+sec.observed_files+' files · '+sec.observed_findings+' pattern candidates.'+(by?' Observed: '+by.python+' Python, '+by.javascript_typescript+' JavaScript/TypeScript, '+by.configuration+' config.':'')+' Source values omitted.';$('offline-findings').append(heading);
  for(const f of sec.findings){const li=document.createElement('li');li.textContent=f.path+':'+f.line+' · '+labels[f.rule];$('offline-findings').append(li)}
+ reviewLocations.push(...sec.findings);
  }
  const m=report.complexity;
  if(m!==undefined){
@@ -140,7 +190,9 @@ $('offline-form').addEventListener('submit',async e=>{
  const labels={JS001:'Debugger statement candidate',JS002:'Direct eval candidate',JS003:'Disabled TLS verification candidate'};
  const heading=document.createElement('li');heading.textContent='JavaScript-family review: '+js.status+' · '+js.analyzed_files+'/'+js.observed_files+' files · '+js.observed_findings+' textual candidates; not confirmed vulnerabilities.';$('offline-findings').append(heading);
  for(const f of js.findings){const li=document.createElement('li');li.textContent=f.path+':'+f.line+' · '+labels[f.rule];$('offline-findings').append(li)}
+ reviewLocations.push(...js.findings);
  }
+ renderOfflineSteps(reviewLocations,m);
  $('offline-result').hidden=false;$('offline-status').textContent='Imported locally; evidence supplied by the file, not independently verified.';
  }catch(err){$('offline-status').textContent=err instanceof SyntaxError?'Invalid JSON report.':err.message||'Import failed.'}finally{$('offline-submit').disabled=false}
 });
