@@ -10,6 +10,7 @@ from pathlib import Path
 from .static_python import review_sample, MAX_SOURCE_BYTES, MAX_FINDINGS
 from .secret_review import inspect_secrets
 from .complexity import inspect_complexity
+from .static_javascript import review_sample as review_js
 from .dependencies import decode_manifest
 
 def scan_local(directory, source_limit=200):
@@ -29,19 +30,28 @@ def scan_local(directory, source_limit=200):
         raise ValueError('Tree exceeds supported size.')
     files=[]
     observed=0
+    js_files=[]
+    js_observed=0
     for record in raw.split(b'\0'):
         if not record:
             continue
         metadata,path=record.split(b'\t',1)
         mode,kind,sha,size=metadata.split()
-        if kind!=b'blob' or mode not in (b'100644',b'100755') or not path.endswith(b'.py'):
+        if kind!=b'blob' or mode not in (b'100644',b'100755'):
             continue
-        observed+=1
-        if int(size)<=MAX_SOURCE_BYTES:
-            files.append({'path':path.decode('utf-8','replace'),'sha':sha.decode(),'size':int(size)})
+        item={'path':path.decode('utf-8','replace'),'sha':sha.decode(),'size':int(size)}
+        if path.endswith(b'.py'):
+            observed+=1
+            if item['size']<=MAX_SOURCE_BYTES:
+                files.append(item)
+        elif path.endswith((b'.js',b'.mjs',b'.cjs',b'.jsx')):
+            js_observed+=1
+            if item['size']<=MAX_SOURCE_BYTES:
+                js_files.append(item)
     files.sort(key=lambda item:item['path'])
     selected=files[:source_limit]
-    allowed={item['sha']:item['size'] for item in selected}
+    js_selected=sorted(js_files,key=lambda item:item['path'])[:source_limit]
+    allowed={item['sha']:item['size'] for item in selected+js_selected}
     cache={}
     def blob(sha):
         if sha in cache:
@@ -57,6 +67,8 @@ def scan_local(directory, source_limit=200):
         cache[sha]={'sha':sha,'size':len(data),'encoding':'base64','content':base64.b64encode(data).decode()}
         return cache[sha]
     inventory={'status':'ok','truncated':False,'python_sources':{'observed_count':observed,'eligible_count':len(files),'sample':selected}}
+    inventory['javascript_sources']={'observed_count':js_observed,'eligible_count':len(js_files),'sample':js_selected}
+    javascript=review_js(inventory,blob,source_limit=source_limit)
     python_review=review_sample(inventory,blob,source_limit=source_limit)
     secrets={'status':'ok','scope':'Credential pattern candidates in selected committed Python files only; values omitted','observed_files':observed,'selected_files':len(selected),'analyzed_files':0,'failed_files':0,'findings':[],'observed_findings':0}
     for item in selected:
@@ -94,7 +106,7 @@ def scan_local(directory, source_limit=200):
         metrics['status']='partial' if metrics['analyzed_files'] else 'unavailable'
     elif not observed:
         metrics['status']='not_applicable'
-    return {'source':'local committed Git snapshot','commit_sha':commit,'static_python':python_review,'secret_review':secrets,'complexity':metrics}
+    return {'source':'local committed Git snapshot','commit_sha':commit,'static_python':python_review,'secret_review':secrets,'complexity':metrics,'static_javascript':javascript}
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
