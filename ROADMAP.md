@@ -89,3 +89,5 @@ PR #30 merged after four successful workflows. Proposed PEP 621 root pyproject d
 
 - PR #48 merged after five successful workflows.
 - Dashboard exposes JavaScript inventory coverage explicitly without claiming code analysis; saved report comparison includes pyproject status.
+
+- JARVIS real-world scan exposed 23 unsupported requirement lines and 5/178 Python source coverage. Recognize bounded ranges and simple platform markers, display constraints, retain exact-only OSV queries. Broader source scanning remains a priority.
