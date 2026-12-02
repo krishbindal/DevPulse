@@ -49,10 +49,10 @@ def _validate(report):
         observed_files=section.get('observed_python_files') if key=='static_python' else section.get('observed_files')
         if not _number(observed_files,1_000_000) or selected>observed_files:
             raise ValueError('Invalid audit source counts.')
-        if key=='static_python' and selected>200 or key=='static_javascript' and selected>200:
+        if (key=='static_python' or key=='static_javascript') and selected>200:
             raise ValueError('Unsupported source budget.')
         complete=(section['status']=='ok' and selected==analyzed==observed_files and
-                  observed==len(findings) and not section.get('findings_truncated',False))
+                  observed==len(findings) and section.get('findings_truncated',False) is False)
         sections[key]={'status':section['status'],'locations':locations,'observed':observed,
                        'complete':complete,'analyzed':analyzed,'total':observed_files}
     return {'commit_sha':commit,'sections':sections}
