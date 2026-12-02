@@ -103,3 +103,7 @@ Run `python -m scripts.benchmark_http` for one cold request, 50 sequential cache
 ### Optional access gate
 
 Set `DEVPULSE_ACCESS_PASSWORD` in the server environment to a randomly generated 24–256 printable ASCII character secret. Restart the server and authenticate as `devpulse` with that password. Dashboard, assets and scan API require HTTP Basic authentication; `/health` remains public. Unset the variable for the original local-only behavior. Never commit the secret. Basic authentication is not encrypted by HTTP: use loopback or a trusted TLS reverse proxy, never expose this prototype directly to the internet. This is a shared access gate, not multi-user identity or authorization.
+
+### Printable audit reports
+
+After scanning, select **Print / Save PDF** and choose your browser's PDF destination. The print layout retains evidence and provenance while hiding interactive controls. JSON export remains available.
