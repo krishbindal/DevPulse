@@ -40,12 +40,15 @@ def summarize_offline_triage(static_python, secret_review, complexity, static_ja
                 'title':title,'action':action}))
     findings.sort(key=lambda row:row[:4])
     entries = [item[-1] for item in findings[:MAX_STEPS]]
+    observed_complexity = 0
+    added_complexity = 0
     if isinstance(complexity,dict) and complexity.get('status') in ('ok','partial'):
         funcs = [f for f in complexity.get('functions',[])[:MAX_FINDINGS]
                  if isinstance(f,dict) and type(f.get('complexity_estimate')) is int
                  and f['complexity_estimate']>=20 and isinstance(f.get('path'),str)
                  and type(f.get('line')) is int and f['line']>0]
         funcs.sort(key=lambda f:(-f['complexity_estimate'],f['path'],f['line']))
+        observed_complexity = len(funcs)
         for func in funcs[:5]:
             if len(entries)>=MAX_STEPS:
                 break
@@ -53,11 +56,14 @@ def summarize_offline_triage(static_python, secret_review, complexity, static_ja
                             'complexity_estimate':func['complexity_estimate'],
                             'title':'Review complex function',
                             'action':'Consider extracting smaller units and adding focused regression tests. This estimate is not a quality or security score.'})
+            added_complexity += 1
     remaining = max(0,len(findings)-min(len(findings),MAX_STEPS))
+    omitted_complexity = observed_complexity-added_complexity
     statuses = [section.get('status') for section in (static_python,secret_review,complexity,static_javascript)
                 if isinstance(section,dict)]
     partial = any(status in ('partial','unavailable') for status in statuses)
-    return {'status':'partial' if partial or remaining else 'ok',
+    return {'status':'partial' if partial or remaining or omitted_complexity else 'ok',
             'scope':'Fixed, evidence-based human review prompts; no secret values, vulnerability severity or proof of exploitability',
-            'entries':entries,'entries_truncated':bool(remaining),
-            'omitted_pattern_locations':remaining}
+            'entries':entries,'entries_truncated':bool(remaining or omitted_complexity),
+            'omitted_pattern_locations':remaining,
+            'omitted_complexity_locations':omitted_complexity}
