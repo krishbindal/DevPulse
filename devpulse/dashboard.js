@@ -111,6 +111,13 @@ $('offline-form').addEventListener('submit',async e=>{
  $('offline-commit').textContent='Imported commit: '+report.commit_sha;
  $('offline-coverage').textContent=s.status+' · '+s.analyzed_files+'/'+s.observed_python_files+' Python files analyzed · '+s.observed_findings+' heuristic findings. Not a complete security audit.';
  for(const f of s.findings){const li=document.createElement('li');li.textContent=f.path+':'+f.line+' · '+f.rule+' · '+f.message;$('offline-findings').append(li)}
+ const sec=report.secret_review;
+ if(sec!==undefined){
+ if(!sec||!['ok','partial','unavailable','not_applicable'].includes(sec.status)||![sec.observed_files,sec.selected_files,sec.analyzed_files,sec.observed_findings].every(count)||sec.analyzed_files>sec.selected_files||sec.selected_files>sec.observed_files||sec.selected_files>200||!Array.isArray(sec.findings)||sec.findings.length>100||sec.findings.length>sec.observed_findings||!sec.findings.every(f=>f&&typeof f.path==='string'&&['SEC001','SEC002','SEC003','SEC004'].includes(f.rule)&&count(f.line)&&f.line>0))throw new Error('Invalid credential review section.');
+ const labels={SEC001:'Private key marker',SEC002:'GitHub token candidate',SEC003:'GitHub fine-grained token candidate',SEC004:'AWS access key ID candidate'};
+ const heading=document.createElement('li');heading.textContent='Credential review: '+sec.status+' · '+sec.analyzed_files+'/'+sec.observed_files+' Python files · '+sec.observed_findings+' pattern candidates';$('offline-findings').append(heading);
+ for(const f of sec.findings){const li=document.createElement('li');li.textContent=f.path+':'+f.line+' · '+labels[f.rule];$('offline-findings').append(li)}
+ }
  $('offline-result').hidden=false;$('offline-status').textContent='Imported locally; evidence supplied by the file, not independently verified.';
  }catch(err){$('offline-status').textContent=err instanceof SyntaxError?'Invalid JSON report.':err.message||'Import failed.'}finally{$('offline-submit').disabled=false}
 });
