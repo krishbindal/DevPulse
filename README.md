@@ -114,3 +114,5 @@ Set `DEVPULSE_GITHUB_TOKEN` in the server process environment using a least-priv
 ### Local committed Python audit
 
 Run `python -m devpulse.local_scan PATH --limit 200` from DevPulse with Git installed. Use a trusted local checkout and Git installation. Redirect stdout to a JSON file if desired. Only committed HEAD Python blobs are reviewed; no untracked or working-tree changes, dependency checks, or dashboard integration. Missing blobs in partial clones may fail. This is a bounded heuristic review, not a full security audit.
+
+Offline Python audits also report four credential-pattern rules for selected committed Python files. Values and matching source lines are omitted; findings are candidates, not verified credentials. Other file types and Git history are not reviewed. The browser-only offline viewer displays the coverage and candidate locations.
