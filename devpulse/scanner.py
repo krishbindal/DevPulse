@@ -64,6 +64,8 @@ def scan(value, fetch=urlopen, *, include_languages=False, include_inventory=Fal
     data = fetch_json(endpoint, fetch)
     if not isinstance(data, dict) or not isinstance(data.get('full_name'), str):
         raise ScanError('Unexpected GitHub response.')
+    if data.get('private') is True or data.get('visibility') in ('private','internal'):
+        raise ScanError('Only public repositories are supported.')
     fields = ('full_name','description','stargazers_count','forks_count','open_issues_count','language','default_branch','archived','pushed_at','updated_at','html_url')
     result = {key: data.get(key) for key in fields}
     result.update(source=endpoint, scanned_at=datetime.now(timezone.utc).isoformat(), code_quality=None, security_findings=None, test_coverage=None, ci_status=None)
